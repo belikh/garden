@@ -2,14 +2,14 @@ blueprint:
   name: "Jupiter Garden — 24 GHz mmWave Motion-Guided WLED Pathway Lighting"
   description: >-
     Wakes JUP-GARDEN-NODE-S3 WLED pathway strips (automatically enabling GPIO21 U3 95.5% synchronous buck)
-    when outdoor 24 GHz mmWave radar (ToroTraversableCap LD2410 or post mmwave-radome-pod LD2450 polygon)
+    when the in-ground ToroTraversableCap 38-deg angled 24 GHz mmWave radar (LD2410 or LD2450 polygon)
     or a J10 garden button detects footsteps after sunset, and shuts strips off after clearance so U3
     returns to <15 uA sleep. Uses entity_id selectors and native triggers only.
   domain: automation
   input:
     radar_presence_entity:
-      name: Outdoor 24 GHz mmWave presence binary sensor
-      description: Binary sensor entity from the pit cap LD2410 or post LD2450 polygon zone.
+      name: In-ground 24 GHz mmWave presence binary sensor
+      description: Binary sensor entity from the in-ground ToroTraversableCap LD2410 or LD2450 polygon zone.
       selector:
         entity:
           domain: binary_sensor

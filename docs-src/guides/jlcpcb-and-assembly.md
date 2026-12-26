@@ -28,13 +28,13 @@ status: draft
 
 1. Run the SolidCraft enclosure generator:
 
-   ```sh title="Build screwless SolidCraft pit kit, traversable cap, and mmWave pod"
+   ```sh title="Build screwless SolidCraft pit kit and traversable ground-radar cap"
    python3 hardware/scripts/generate_enclosure.py
    ```
 
-   It writes native `.sc` CAD timelines, individual printable `.stl` meshes, a combined `toro-pit-printable-kit.3mf` plate, `toro-pit-full-assembly.step`, and cross-section renders in `hardware/enclosure/renders/`.
+   It writes the native `.sc` CAD timeline, individual printable `.stl` meshes, a combined `toro-pit-printable-kit.3mf` plate, `toro-pit-full-assembly.step`, and cross-section renders in `hardware/enclosure/renders/`.
 
-2. Print `toro-traversable-cap.stl`, `diving-bell-hood.stl`, `taper-lock-cradle.stl`, and optional post-mount `mmwave-radome-pod.stl` in UV-stable **ASA** with `4` perimeters and `100%` infill on the `3.6 mm` diving-bell roof. Print `cap-beacon-lens.stl` in clear UV-polycarbonate or clear PETG (or co-print it in-place from `toro-pit-printable-kit.3mf` on a multi-material printer).
+2. Print `toro-traversable-cap.stl`, `diving-bell-hood.stl`, and `taper-lock-cradle.stl` in UV-stable **ASA** with `4` perimeters and `100%` infill on the `3.6 mm` diving-bell roof. Print `cap-beacon-lens.stl` in clear UV-polycarbonate or clear PETG (or co-print it in-place from `toro-pit-printable-kit.3mf` on a multi-material printer).
 
 ::graphic rule/end
 
@@ -46,7 +46,7 @@ status: draft
 4. Use `jup-irr-probe-bridge` as a `25.0 mm` hole-centre drill jig on the Toro `1012765` side wall to drill two `12.5 mm` holes near the top (`Z = 135 mm`, `75 mm` below turf) and two `12.5 mm` holes near the bottom (`Z = 22 mm`, `190 mm` below turf). Thread in four `PG7` EPDM glands and push both pairs of `4 mm x 180 mm` Grade 316L rods horizontally into undisturbed native soil.
 5. Tilt `taper-lock-cradle` diagonally through the `130 x 130 mm` Toro top throat and press it level at `Z = 100 mm` above the `25 mm` poly pipe and `12 VDC` solenoid.
 6. Align `jup-garden-node-s3` upside-down onto the four ceiling guide pins (`H1..H4`) inside `diving-bell-hood` and press until the four cantilever snap-clips latch over the PCB edges.
-7. Seat `cap-beacon-lens` with a thin bead of clear neutral-cure RTV silicone into the underside stepped counterbore of `toro-traversable-cap`. Click `jup-irr-ant-24` (`J2` WAGO mounted on `B.Cu` facing down) into the elevated cantilever clips so `LED1` and `LED2` align under the flush window, and press an `HLK-LD2410B/C` radar into the sloped `1.6 mm` ASA radome pocket.
+7. Seat `cap-beacon-lens` with a thin bead of clear neutral-cure RTV silicone into the underside stepped counterbore of `toro-traversable-cap`. Click `jup-irr-ant-24` (`J2` WAGO mounted on `B.Cu` facing down) into the elevated cantilever clips so `LED1` and `LED2` align under the flush window, and snap an `HLK-LD2410B/C` or `HLK-LD2450` radar into the `38°`-angled underside radome cradle.
 8. Connect the `150 mm` `U.FL` coax jumper and the `J8` 6-wire cap umbilical (`+5V_SYS`, `GND`, `CAP_BEACON_5V`, `TX`, `RX`, `OUT`), click field wires into the WAGO levers, snap `diving-bell-hood` onto `taper-lock-cradle`, and snap `toro-traversable-cap` into the `130 x 130 mm` Toro throat.
 
 :::see-also

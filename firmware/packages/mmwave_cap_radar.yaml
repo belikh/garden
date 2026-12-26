@@ -1,8 +1,9 @@
-# JUP-GARDEN-NODE-S3 Rev B — Angled 24 GHz mmWave Radar inside ToroTraversableCap (HLK-LD2410B/C on J8)
+# JUP-GARDEN-NODE-S3 Rev B — In-Ground 38-Deg Angled 24 GHz mmWave Radar inside ToroTraversableCap (HLK-LD2410B/C on J8)
 #
 # Hardware mapping:
 #   - J8 Pin 1 (+5V_SYS), Pin 2 (GND), Pin 4 (GPIO43 UART TX), Pin 5 (GPIO44 UART RX), Pin 6 (GPIO11 OUT)
-#   - Mounted inside ToroTraversableCap's 18-deg sloped front ASA radome window (1.6 mm rain-shedding wall).
+#   - Snaps into ToroTraversableCap's 38-deg tilted ground-level cradle behind the 19-deg sloped 1.9 mm ASA ramp,
+#     aiming 38 deg upward from turf level (0.78 m waist height at 1 m, 1.56 m chest height at 2 m, torso out to 6 m).
 #   - Gate 0 (0.0 to 0.75 m) sensitivity defaults high (threshold 100) in Home Assistant config so grass blades
 #     or Mammotion Luba 3 rolling directly across the cap are ignored while footsteps 0.75-6.0 m away trigger cleanly.
 

@@ -96,7 +96,7 @@ Hardware
    :width: 20
    :alt:
 
-Three KiCad 10 boards for JLCPCB assembly and five 3D-printed parts built in SolidCraft generate from scripts in ``hardware/scripts/``. Physical PCB fabrication and bench VNA tuning have not run yet.
+Three KiCad 10 boards for JLCPCB assembly and four 3D-printed in-ground Toro pit parts built in SolidCraft generate from scripts in ``hardware/scripts/``. Physical PCB fabrication and bench VNA tuning have not run yet.
 
 .. list-table::
    :header-rows: 1
@@ -116,7 +116,7 @@ Three KiCad 10 boards for JLCPCB assembly and five 3D-printed parts built in Sol
      - Optional dry-side ``25.0 mm`` pitch ``M4`` clamp bar, drill template, and WAGO lever block for the ``4 mm`` Grade 316L stainless waveguide rods. No PCB ever touches soil.
    * - |home-l| |home-d| ``toro-pit-assembly``
      - Toro ``1012765`` screwless
-     - SolidCraft screwless kit: ``ToroTraversableCap`` (``+14 mm`` ``18°`` mower-safe dome with flush stepped T-flange ``CapBeaconLens`` upward light-pipe window and angled ``24 GHz`` mmWave bay), ``DivingBellHood``, and ``TaperLockCradle``.
+     - SolidCraft screwless in-ground kit: ``ToroTraversableCap`` (``+14 mm`` ``19°`` mower-safe dome with flush stepped T-flange ``CapBeaconLens`` upward light-pipe window and ``38°`` upward-tilted ``24 GHz`` mmWave cradle), ``DivingBellHood``, and ``TaperLockCradle``.
 
 |
 
@@ -172,7 +172,7 @@ The Toro Australia ``1012765`` (Bunnings ``3120955``) ``150 × 150 × 210 mm`` s
 
 1. ``TaperLockCradle`` (``122 × 150.5 mm``) tilts diagonally through the ``183.8 mm`` throat diagonal and wedges horizontally onto the tapered walls at ``Z = 100 mm``, leaving the bottom ``98 mm`` open for the ``25 mm`` poly line and ``12 VDC`` solenoid.
 2. ``DivingBellHood`` (``120 × 108 × 64 mm``) clicks ``jup-garden-node-s3`` upside-down onto four alignment pins with four cantilever snap-hooks and locks onto two squeeze-release latches on the cradle. Its closed ``3.6 mm`` roof traps an air pocket so floodwater rising from below cannot reach the PCB.
-3. ``ToroTraversableCap`` (``154 × 154 mm``) snaps into the ``130 × 130 mm`` Toro collar with four T-lip latches, rising ``+14.0 mm`` in an ``18°`` sloped dome (``11.0 mm`` clear below a ``25 mm`` robotic mower cutting disc). Inside the dome, ``jup-irr-ant-24`` sits ``+6 mm`` above soil grade and shines its upward ``5050`` strobe LEDs through a flush stepped T-flange clear ``CapBeaconLens`` window while a ``1.6 mm`` front ASA facet angles a ``24 GHz`` mmWave sensor across paths.
+3. ``ToroTraversableCap`` (``154 × 154 mm``) snaps into the ``130 × 130 mm`` Toro collar with four T-lip latches, rising ``+14.0 mm`` in a ``19°`` sloped dome (``11.0 mm`` clear below a ``25 mm`` robotic mower cutting disc). Inside the dome, ``jup-irr-ant-24`` sits ``+6 mm`` above soil grade and shines its upward ``5050`` strobe LEDs through a flush stepped T-flange clear ``CapBeaconLens`` window. Under the front ``1.9 mm`` sloped ASA ramp, a ``46 mm`` screwless cradle tilts an ``HLK-LD2410B/C`` or ``HLK-LD2450`` ``24 GHz`` radar ``38°`` upward from ground level to detect people walking across paths and lawns without any above-ground post.
 
 |
 

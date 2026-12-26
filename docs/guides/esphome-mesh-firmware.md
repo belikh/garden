@@ -50,8 +50,8 @@ Site repositories can import these packages directly over Git (`url: https://git
 | `valves_and_hydraulics.yaml` | `J3`, `GPIO5`, `J9`, `J10` | `GPIO4`/`GPIO15` solenoids (`ALWAYS_OFF`), `GPIO5` `1 kHz` charge-pump PWM interlock, `5 s` API loss shutoff, max-runtime cutoff, `GPIO14` Hall flow, `GPIO1` pressure |
 | `soil_dual_tdt.yaml` | `J7` (`GPIO6`, `GPIO2`, `GPIO7`) | Dual `ESP32-S3` `PCNT` channels (`internal_filter: 0us`) for `75 mm` top and `190 mm` bottom `100 MHz / 64` waveguides, NTC compensation, wetting-front cutoff, inverted-gradient leak alert |
 | `wled_and_locator.yaml` | `J8` Pin 3, `J4..J6`, `GPIO21` | `GPIO46` 2-pixel upward top-cap pit-locator strobe (`3 min` auto-off button + red leak pulse) on always-on `+5V_SYS`, plus 3 WLED/E1.31 garden strips (`rmt_symbols: 48` each) and `GPIO21` `< 15 uA` buck shutdown |
-| `mmwave_cap_radar.yaml` | `J8` (`HLK-LD2410B/C`) | `256000` baud UART radar inside `toro-traversable-cap` with Gate 0 (`0 to 0.75 m`) thresholds exposed to blank grass and mower passes |
-| `mmwave_post_ld2450.yaml` | `J8` (`HLK-LD2450`) | Optional post/eave `mmwave-radome-pod` package with 3-target X/Y tracking and native polygon zones |
+| `mmwave_cap_radar.yaml` | `J8` (`HLK-LD2410B/C`) | In-ground `38°` upward-tilted `256000` baud UART radar inside `toro-traversable-cap` with Gate 0 (`0 to 0.75 m`) mower blanking |
+| `mmwave_cap_ld2450.yaml` | `J8` (`HLK-LD2450`) | Optional in-ground `38°` upward-tilted 3-target 2D X/Y radar inside `toro-traversable-cap` (`46 mm` cradle) with native polygon zones |
 | `expansion_gpio.yaml` | `J9`, `J10`, `J11` | `I2C` (`GPIO12/13`), two debounced garden buttons (`GPIO9/10`), and seven `J11` digital inputs/outputs (`GPIO38..42`, `GPIO47`, `GPIO48`) |
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/rule/end-dark.svg"><img alt="" src="https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/rule/end-light.svg" width="50%"></picture></p>

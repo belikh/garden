@@ -1,5 +1,5 @@
-# Reference Pump-Shed 802.11s HWMP Mesh Root & Master Manifold Node
-# Hardware: JUP-GARDEN-NODE-S3 Rev B + post-mounted mmwave-radome-pod (HLK-LD2450)
+# Reference Pump-Shed 802.11s HWMP Mesh Root & Master Manifold Pit Node
+# Hardware: JUP-GARDEN-NODE-S3 Rev B in ToroTraversableCap (in-cap 38-deg angled HLK-LD2450)
 
 substitutions:
   node_name: jup-garden-pump-root
@@ -31,5 +31,5 @@ packages:
   valves: !include packages/valves_and_hydraulics.yaml
   soil: !include packages/soil_dual_tdt.yaml
   wled: !include packages/wled_and_locator.yaml
-  radar_post: !include packages/mmwave_post_ld2450.yaml
+  radar_cap_2d: !include packages/mmwave_cap_ld2450.yaml
   expansion: !include packages/expansion_gpio.yaml

@@ -12,8 +12,9 @@ Key Features:
      - Screwless 4-side compliant T-lip snap-hooks lock directly into the 130 x 130 mm Toro collar.
      - Embedded Centre Pocket snaps in the 64 x 64 mm JUP-IRR-ANT-24 2.4 GHz TM01 Wi-Fi mesh
        patch antenna +6 mm ABOVE soil level for maximum surface-wave mesh range.
-     - Angled 22-deg Front Bevel Radar Pocket holds an HLK-LD2410B/C 24 GHz mmWave sensor behind
-       a 1.6 mm rain-shedding ASA radome window looking out & slightly upward across paths/lawns!
+     - Angled 38-deg In-Ground Radar Cradle inside the 19-deg sloped front ASA bevel holds
+       an HLK-LD2410B/C or HLK-LD2450 24 GHz mmWave sensor behind a 1.9 mm rain-shedding
+       ASA radome window, aiming 38 deg above horizontal to detect people from ground level!
   2. DivingBellHood (120 x 108 x 64 mm, 100% Screwless):
      - Seamless air-trap roof traps air around the PCB even if the pit floods underwater.
      - 4 guide pins (Ø 3.0 mm) + 4 compliant cantilever snap-latches click the 104 x 92 mm
@@ -585,21 +586,48 @@ def build_toro_pit_assembly_script() -> dict:
         cx=0.0,
         cy=28.5,
     )
-    # Angled 24 GHz mmWave Radar Pocket (front -Y sloped bevel, cy = -49.5 mm -> leaves 1.6 mm sloped ASA radome!)
-    add_rounded_box_step(
-        commands,
-        "sk_cap_mmwave_bay",
-        "CapMmWaveBay",
-        z0=204.5,
-        w=38.0,
-        d=16.0,
-        h=7.2,
-        r=1.8,
-        operation="cut",
-        targets=["ToroTraversableCap"],
-        cx=0.0,
-        cy=-49.5,
+    # Angled 38-deg In-Ground 24 GHz mmWave Radar Cradle (X = -23..+23 mm, 46 mm wide to fit LD2410B, LD2410C, or LD2450!)
+    # Tilted 38 deg from vertical so boresight aims 38 deg above horizontal out through the 1.9 mm sloped ASA ramp
+    # (hitting 0.78 m waist height at 1 m and 1.56 m chest height at 2 m from ground level, zero above-ground posts!).
+    commands.extend(
+        [
+            cmd("sketch.create", plane="YZ", offset=-23.0, name="sk_cap_mmwave_38deg"),
+            cmd(
+                "sketch.line",
+                points=[
+                    [-51.20, 210.80],
+                    [-60.74, 198.59],
+                    [-55.62, 194.59],
+                    [-46.08, 206.80],
+                    [-51.20, 210.80],
+                ],
+            ),
+            cmd("sketch.finish"),
+            cmd(
+                "solid.extrude",
+                sketch="sk_cap_mmwave_38deg",
+                distance=46.0,
+                operation="cut",
+                targets=["ToroTraversableCap"],
+            ),
+        ]
     )
+    # Screwless bottom snap-retention nubs holding the tilted radar PCB inside the 38-deg pocket
+    for r_idx, rx in enumerate((-16.0, 16.0), start=1):
+        add_rounded_box_step(
+            commands,
+            f"sk_mmwave_snap_{r_idx}",
+            f"MmSnap{r_idx}",
+            z0=197.2,
+            w=6.0,
+            d=2.0,
+            h=1.8,
+            r=0.5,
+            operation="join",
+            targets=["ToroTraversableCap"],
+            cx=rx,
+            cy=-58.6,
+        )
     # Screwless snap-clips holding the 64 x 76 mm JUP-IRR-ANT-24 PCB at Z = 211.0..212.6 mm inside the elevated dome
     for a_idx, (ax, lip_dx) in enumerate([(-33.2, 1.1), (33.2, -1.1)], start=1):
         add_rounded_box_step(
@@ -700,19 +728,29 @@ def build_toro_pit_assembly_script() -> dict:
         cx=5.5,
         cy=28.5,
     )
-    # 9. Reference Angled 24 GHz mmWave Module (HLK-LD2410B/C 34 x 12 x 3.2 mm inside the front sloped radome bay!)
-    add_rounded_box_step(
-        commands,
-        "sk_mmwave_mod",
-        "MmWaveRadarRef",
-        z0=206.0,
-        w=34.0,
-        d=12.0,
-        h=3.2,
-        r=1.0,
-        operation="new_body",
-        cx=0.0,
-        cy=-49.5,
+    # 9. Reference 38-deg Tilted In-Ground 24 GHz mmWave Module (fits LD2410B/C or 44 x 15 mm LD2450 inside ToroTraversableCap!)
+    commands.extend(
+        [
+            cmd("sketch.create", plane="YZ", offset=-22.0, name="sk_mmwave_mod_38deg"),
+            cmd(
+                "sketch.line",
+                points=[
+                    [-51.05, 210.30],
+                    [-59.98, 198.87],
+                    [-57.46, 196.90],
+                    [-48.53, 208.33],
+                    [-51.05, 210.30],
+                ],
+            ),
+            cmd("sketch.finish"),
+            cmd(
+                "solid.extrude",
+                sketch="sk_mmwave_mod_38deg",
+                distance=44.0,
+                operation="new_body",
+                body_name="MmWaveRadarRef",
+            ),
+        ]
     )
 
     commands.extend(
@@ -765,105 +803,6 @@ def build_toro_pit_assembly_script() -> dict:
     return {"commands": commands}
 
 
-def build_mmwave_pod_script() -> dict:
-    commands: list[dict] = []
-    add_rounded_box_step(
-        commands,
-        "sk_pod_body",
-        "MmWaveRadomePod",
-        z0=0.0,
-        w=48.0,
-        d=34.0,
-        h=66.0,
-        r=4.0,
-        operation="new_body",
-    )
-    add_rounded_box_step(
-        commands,
-        "sk_pod_cav",
-        "PodCavity",
-        z0=3.0,
-        w=42.0,
-        d=33.0,
-        h=60.0,
-        r=2.0,
-        operation="cut",
-        targets=["MmWaveRadomePod"],
-        cx=0.0,
-        cy=1.1,
-    )
-    add_rounded_box_step(
-        commands,
-        "sk_pod_visor",
-        "PodVisor",
-        z0=62.0,
-        w=52.0,
-        d=46.0,
-        h=4.0,
-        r=3.0,
-        operation="join",
-        targets=["MmWaveRadomePod"],
-        cx=0.0,
-        cy=-5.0,
-    )
-    commands.extend(
-        [
-            cmd(
-                "sketch.create",
-                plane={"origin": [0, 0, -0.5], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]},
-                name="sk_pod_pg7",
-            ),
-            cmd("sketch.circle.center", center=[0.0, 2.0], diameter=12.5),
-            cmd("sketch.finish"),
-            cmd(
-                "solid.extrude",
-                sketch="sk_pod_pg7",
-                distance=6.0,
-                operation="cut",
-                targets=["MmWaveRadomePod"],
-            ),
-        ]
-    )
-    add_rounded_box_step(
-        commands,
-        "sk_pod_ears",
-        "PodEars",
-        z0=8.0,
-        w=72.0,
-        d=4.0,
-        h=50.0,
-        r=1.5,
-        operation="join",
-        targets=["MmWaveRadomePod"],
-        cx=0.0,
-        cy=15.0,
-    )
-    commands.extend(
-        [
-            cmd("sketch.create", plane="XZ", offset=18.0, name="sk_ear_bolts"),
-            cmd("sketch.circle.center", center=[-29.0, -33.0], diameter=4.5),
-            cmd("sketch.circle.center", center=[29.0, -33.0], diameter=4.5),
-            cmd("sketch.finish"),
-            cmd(
-                "solid.extrude",
-                sketch="sk_ear_bolts",
-                distance=8.0,
-                operation="cut",
-                targets=["MmWaveRadomePod"],
-            ),
-            cmd("appearance.assign", bodies=["MmWaveRadomePod"], color="#4b3fbf", opacity=1.0),
-            cmd(
-                "file.export_stl",
-                path=str(ENC_DIR / "mmwave-radome-pod.stl"),
-                bodies=["MmWaveRadomePod"],
-                quality="fine",
-            ),
-            cmd("file.export_step", path=str(ENC_DIR / "mmwave-radome-pod.step")),
-        ]
-    )
-    return {"commands": commands}
-
-
 def main():
     ENC_DIR.mkdir(parents=True, exist_ok=True)
     renders = ENC_DIR / "renders"
@@ -873,11 +812,7 @@ def main():
     pit_sc = ENC_DIR / "toro-pit-assembly.sc"
     pit_json.write_text(json.dumps(build_toro_pit_assembly_script(), indent=2))
     subprocess.run([SOLIDCRAFT, "run", str(pit_json), "--save", str(pit_sc)], check=True)
-
-    pod_json = ENC_DIR / "mmwave-radome-pod.script.json"
-    pod_sc = ENC_DIR / "mmwave-radome-pod.sc"
-    pod_json.write_text(json.dumps(build_mmwave_pod_script(), indent=2))
-    subprocess.run([SOLIDCRAFT, "run", str(pod_json), "--save", str(pod_sc)], check=True)
+    pit_json.unlink(missing_ok=True)
 
     subprocess.run(
         [
@@ -925,27 +860,8 @@ def main():
         ],
         check=True,
     )
-    subprocess.run(
-        [
-            SOLIDCRAFT,
-            "snapshot",
-            str(pod_sc),
-            "--out",
-            str(renders / "mmwave-radome-pod-iso.png"),
-            "--width",
-            "1200",
-            "--height",
-            "900",
-            "--view",
-            "iso",
-            "--quality",
-            "fine",
-            "--no-grid",
-        ],
-        check=True,
-    )
     print(
-        "[OK] Screwless SolidCraft Toro 1012765 assembly + Luba-3-traversable cap + mmWave pod built & snapshotted."
+        "[OK] Screwless SolidCraft Toro 1012765 assembly + Luba-3-traversable ground-radar cap built & snapshotted."
     )
 
 
