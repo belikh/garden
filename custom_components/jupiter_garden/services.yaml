@@ -33,3 +33,63 @@ reset_learned_flows:
       example: "bed_1"
       selector:
         text:
+
+configure_outlet:
+  name: Configure outlet plant profile and dose
+  description: Set an individual Mini-16 drip outlet or garden zone's plant type preset, pot volume (L), dose limit (mL), custom moisture thresholds, or robotic mower dry-turf inhibit entity.
+  fields:
+    zone_id:
+      name: Outlet or zone ID
+      description: Registered zone_id (for example verandah_1_pot_03 or lawn_1).
+      required: true
+      example: "verandah_1_pot_03"
+      selector:
+        text:
+    plant_profile:
+      name: Plant profile preset
+      description: Preset moisture window and pot-volume dose ratio for this plant species.
+      selector:
+        select:
+          options:
+            - "custom"
+            - "disabled"
+            - "succulent_cactus"
+            - "mediterranean_herb"
+            - "native_planter"
+            - "flowering_shrub"
+            - "citrus_fruiting"
+            - "tropical_foliage"
+            - "vegetable_soft_herb"
+            - "fern_moisture_loving"
+            - "turf_lawn"
+    pot_volume_litres:
+      name: Pot soil volume (L)
+      description: Optional pot size in litres; automatically scales single-pulse soak dose (4% to 11% of pot volume by plant type).
+      selector:
+        number:
+          min: 0
+          max: 500
+          step: 0.5
+          unit_of_measurement: "L"
+    target_dose_ml:
+      name: Explicit pulse dose override (mL)
+      description: Explicit millilitre cutoff pushed to the Mini-16 YF-S401 counter for this outlet.
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: 10
+          unit_of_measurement: "mL"
+    mower_inhibit_entity_id:
+      name: Robotic mower dry-turf hold entity ID
+      description: Optional binary sensor holding a lawn zone dry until mowing completes.
+      selector:
+        entity:
+          domain:
+            - binary_sensor
+            - input_boolean
+    enabled:
+      name: Outlet enabled
+      description: Set false to skip an unused Mini-16 drip port.
+      selector:
+        boolean:

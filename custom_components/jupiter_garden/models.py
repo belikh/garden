@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .const import PLANT_PROFILES
+
 
 @dataclass(frozen=True)
 class ZoneSpec:
@@ -31,10 +33,40 @@ class ZoneSpec:
     is_feeder_only: bool = False
     selector_number_entity_id: str = ""
     selector_port: int = 0
+    dose_number_entity_id: str = ""
+    plant_profile: str = "custom"
+    pot_volume_litres: float = 0.0
+    target_dose_ml: float = 0.0
+    enabled: bool = True
+    mower_inhibit_entity_id: str = ""
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> ZoneSpec:
-        """Build a ZoneSpec from config entry storage."""
+        """Build a ZoneSpec from storage, applying plant profile defaults when selected."""
+        profile = str(raw.get("plant_profile", "custom"))
+        preset = PLANT_PROFILES.get(profile)
+        pot_vol_l = float(raw.get("pot_volume_litres", 0.0))
+
+        if preset is not None:
+            p_trig, p_targ, p_vol_frac, p_default_ml, p_prio = preset
+            trig = float(raw["trigger_vwc_pct"]) if "trigger_vwc_pct" in raw else p_trig
+            targ = float(raw["target_vwc_pct"]) if "target_vwc_pct" in raw else p_targ
+            raw_dose = float(raw.get("target_dose_ml", 0.0))
+            if raw_dose > 0.0:
+                dose_ml = raw_dose
+            elif pot_vol_l > 0.0 and p_vol_frac > 0.0:
+                dose_ml = round(min(3000.0, max(30.0, pot_vol_l * 1000.0 * p_vol_frac)), 0)
+            else:
+                dose_ml = p_default_ml
+            prio = int(raw["priority"]) if "priority" in raw else p_prio
+            enabled = bool(raw.get("enabled", True)) and profile != "disabled"
+        else:
+            trig = float(raw.get("trigger_vwc_pct", 22.0))
+            targ = float(raw.get("target_vwc_pct", 30.0))
+            dose_ml = float(raw.get("target_dose_ml", 0.0))
+            prio = int(raw.get("priority", 50))
+            enabled = bool(raw.get("enabled", True))
+
         return cls(
             zone_id=str(raw["zone_id"]),
             name=str(raw["name"]),
@@ -46,10 +78,10 @@ class ZoneSpec:
             mesh_link_entity_id=str(raw.get("mesh_link_entity_id", "")),
             locate_button_entity_id=str(raw.get("locate_button_entity_id", "")),
             design_flow_lpm=float(raw.get("design_flow_lpm", 10.0)),
-            trigger_vwc_pct=float(raw.get("trigger_vwc_pct", 22.0)),
-            target_vwc_pct=float(raw.get("target_vwc_pct", 30.0)),
+            trigger_vwc_pct=trig,
+            target_vwc_pct=targ,
             max_runtime_min=float(raw.get("max_runtime_min", 35.0)),
-            priority=int(raw.get("priority", 50)),
+            priority=prio,
             x_m=float(raw.get("x_m", 0.0)),
             y_m=float(raw.get("y_m", 0.0)),
             is_foundation_perimeter=bool(raw.get("is_foundation_perimeter", False)),
@@ -57,6 +89,12 @@ class ZoneSpec:
             is_feeder_only=bool(raw.get("is_feeder_only", False)),
             selector_number_entity_id=str(raw.get("selector_number_entity_id", "")),
             selector_port=int(raw.get("selector_port", 0)),
+            dose_number_entity_id=str(raw.get("dose_number_entity_id", "")),
+            plant_profile=profile,
+            pot_volume_litres=pot_vol_l,
+            target_dose_ml=dose_ml,
+            enabled=enabled,
+            mower_inhibit_entity_id=str(raw.get("mower_inhibit_entity_id", "")),
         )
 
 
@@ -99,6 +137,7 @@ class ZoneLiveState:
     spec: ZoneSpec
     valve_is_on: bool = False
     mesh_connected: bool | None = None
+    mower_inhibited: bool = False
     top_75mm_vwc: float | None = None
     bot_190mm_vwc: float | None = None
     wetting_cutoff_reached: bool = False
@@ -129,6 +168,7 @@ class HydraulicBatchPlan:
     expected_flow_lpm: float
     master_valve_open: bool
     selector_targets: tuple[tuple[str, int], ...] = ()
+    dose_targets_ml: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)

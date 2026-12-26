@@ -56,8 +56,13 @@ Each registered zone links its ESPHome solenoid switch, its `802.11s` mesh peer 
 | `priority` | `50` | Packing priority (`1 to 100`); slab-perimeter guards typically use `95`. |
 | `x_m` / `y_m` | `0.0` | Pit coordinates (`m`) for the 2D inverse-distance-weighted property moisture grid. |
 | `is_foundation_perimeter` | `false` | Marks house-perimeter pits governed by the AS 2870 reactive-clay spread monitor. |
+| `plant_profile` | `custom` | Preset moisture and dose rules (`turf_lawn`, `succulent_cactus`, `citrus_fruiting`, and six other profiles). |
+| `pot_volume_litres` | `0.0` | Pot soil volume (`L`) used to scale Mini-16 pulse doses (`4%` to `11%` of volume). |
+| `target_dose_ml` | `0.0` | Explicit pulse volume cutoff (`mL`) pushed to `dose_number_entity_id` before opening. |
+| `mower_inhibit_entity_id` | empty | Binary sensor or schedule holding a turf zone dry before and during robotic mowing. |
+| `enabled` | `true` | Enables or disables automatic scheduling for the zone or Mini-16 outlet. |
 
-During an active batch, the coordinator polls every `10 s`. It closes a running zone as soon as `75 mm` reaches `target_vwc_pct` or `190 mm` rises by `+3.0%` from the zone's start-of-run baseline. When a zone closes, the knapsack planner immediately back-fills the freed `L/min` budget with the next queued thirsty zone so the pump stays near its high-efficiency operating point.
+During an active batch, the coordinator polls every `10 s`. It closes a running zone as soon as `75 mm` reaches `target_vwc_pct` or `190 mm` rises by `+3.0%` from the zone's start-of-run baseline. When `mower_inhibit_entity_id` is `on`, `jupiter_garden` keeps that lawn zone closed (or shuts it off if running) so robotic mowers cut dry turf, then waters the zone once the hold entity turns `off`. When a zone closes, the knapsack planner back-fills the freed `L/min` budget with the next queued thirsty zone so the pump stays near its high-efficiency operating point.
 
 ## Single-sensor per-zone flow learning and clog diagnostics
 
@@ -92,6 +97,7 @@ data:
 | `jupiter_garden.stop_all` | Closes every zone solenoid and the master trunk valve immediately. |
 | `jupiter_garden.locate_pit` | Presses the `3 min` upward `~40 lm` `CapBeaconLens` strobe on `zone_id` or `all_faulted: true` (leaks, clogs, and popped nozzles). |
 | `jupiter_garden.reset_learned_flows` | Clears persisted learned `L/min` and `kPa` baselines for `zone_id` (or all zones) after nozzle changes. |
+| `jupiter_garden.configure_outlet` | Updates `plant_profile`, `pot_volume_litres`, `target_dose_ml`, `% VWC` thresholds, `mower_inhibit_entity_id`, or `enabled` on any zone or Mini-16 outlet. |
 | `scheduled_dawn_moisture_cycle.yaml` | Triggers pre-dawn moisture batching when BOM rain forecasts stay below your threshold. |
 | `motion_guided_wled_pathway.yaml` | Enables the `5 V` WLED buck (`GPIO21`) on `24 GHz` mmWave presence after sunset and shuts it down `< 15 uA` after clear. |
 

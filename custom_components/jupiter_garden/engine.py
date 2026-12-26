@@ -36,6 +36,8 @@ def _should_cutoff_active_zone(
     deep_percolation_delta_vwc: float,
 ) -> bool:
     """Return True when a running zone must shut off immediately."""
+    if not z.spec.enabled or z.mower_inhibited:
+        return True
     if z.mesh_connected is False:
         return True
     if z.active_seconds >= z.spec.max_runtime_min * 60.0:
@@ -67,7 +69,7 @@ def _zone_needs_water(
     foundation_max_vwc: float,
 ) -> tuple[bool, float]:
     """Return (needs_water, moisture_deficit_pct) for an idle zone."""
-    if z.spec.is_feeder_only:
+    if z.spec.is_feeder_only or not z.spec.enabled or z.mower_inhibited:
         return (False, 0.0)
     if z.mesh_connected is False or z.wetting_cutoff_reached or z.subsurface_leak_alert:
         return (False, 0.0)
@@ -217,6 +219,11 @@ def plan_hydraulic_batch(
     selector_targets = tuple(
         (sel_id, used_selectors.get(sel_id, 0)) for sel_id in selector_entities
     )
+    dose_targets = tuple(
+        (z.spec.dose_number_entity_id, z.spec.target_dose_ml)
+        for z in selected_leaves
+        if z.spec.dose_number_entity_id and z.spec.target_dose_ml > 0.0
+    )
 
     return HydraulicBatchPlan(
         active_zone_ids=selected_ids,
@@ -227,6 +234,7 @@ def plan_hydraulic_batch(
         expected_flow_lpm=round(flow_used, 2),
         master_valve_open=bool(selected_ids),
         selector_targets=selector_targets,
+        dose_targets_ml=dose_targets,
     )
 
 

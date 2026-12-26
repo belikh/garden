@@ -475,3 +475,127 @@ def test_mini16_submodule_parent_feeder_routing_and_selector_mutex() -> None:
         "number.mini_a_active_drip_port": 0,
         "number.mini_b_active_drip_port": 0,
     }
+
+
+def test_per_outlet_plant_profiles_pot_volume_scaling_and_disabled_outlet() -> None:
+    succulent = ZoneSpec.from_dict(
+        {
+            "zone_id": "verandah_pot_01",
+            "name": "Agave Pot 01",
+            "valve_entity_id": "switch.mini16_inlet",
+            "selector_number_entity_id": "number.mini16_port",
+            "selector_port": 1,
+            "dose_number_entity_id": "number.mini16_dose",
+            "plant_profile": "succulent_cactus",
+            "design_flow_lpm": 1.2,
+        }
+    )
+    assert succulent.trigger_vwc_pct == 10.0
+    assert succulent.target_vwc_pct == 22.0
+    assert succulent.target_dose_ml == 80.0
+    assert succulent.priority == 35
+    assert succulent.enabled is True
+
+    veggie_20l = ZoneSpec.from_dict(
+        {
+            "zone_id": "verandah_pot_02",
+            "name": "Basil Tub 02",
+            "valve_entity_id": "switch.mini16_inlet",
+            "selector_number_entity_id": "number.mini16_port",
+            "selector_port": 2,
+            "dose_number_entity_id": "number.mini16_dose",
+            "plant_profile": "vegetable_soft_herb",
+            "pot_volume_litres": 20.0,
+            "design_flow_lpm": 1.2,
+        }
+    )
+    assert veggie_20l.trigger_vwc_pct == 30.0
+    assert veggie_20l.target_vwc_pct == 44.0
+    assert veggie_20l.target_dose_ml == 2200.0
+    assert veggie_20l.priority == 80
+
+    disabled_pot = ZoneSpec.from_dict(
+        {
+            "zone_id": "verandah_pot_03",
+            "name": "Spare Outlet 03",
+            "valve_entity_id": "switch.mini16_inlet",
+            "selector_number_entity_id": "number.mini16_port",
+            "selector_port": 3,
+            "dose_number_entity_id": "number.mini16_dose",
+            "plant_profile": "disabled",
+            "design_flow_lpm": 1.2,
+        }
+    )
+    assert disabled_pot.enabled is False
+
+    # At 18% VWC: succulent (trigger 10%) is happy, disabled outlet is skipped,
+    # and veggie_20l (trigger 30%) opens with 2200 mL dose target.
+    zones = [
+        ZoneLiveState(spec=succulent, mesh_connected=True, top_75mm_vwc=18.0),
+        ZoneLiveState(spec=veggie_20l, mesh_connected=True, top_75mm_vwc=18.0),
+        ZoneLiveState(spec=disabled_pot, mesh_connected=True, top_75mm_vwc=5.0),
+    ]
+    plan = plan_hydraulic_batch(zones, schedule_enabled=True, max_flow_lpm=32.0)
+    assert plan.active_zone_ids == ("verandah_pot_02",)
+    assert dict(plan.selector_targets) == {"number.mini16_port": 2}
+    assert dict(plan.dose_targets_ml) == {"number.mini16_dose": 2200.0}
+
+
+def test_mower_inhibit_holds_lawn_dry_and_waters_after_mowing(
+    sample_zone_specs: list[ZoneSpec],
+) -> None:
+    specs = {s.zone_id: s for s in sample_zone_specs}
+
+    # Case 1: Dry lawn (16% VWC) held off while Luba 3 is mowing or scheduled; garden bed still runs
+    mowing_zones = [
+        ZoneLiveState(
+            spec=specs["lawn_1"],
+            valve_is_on=False,
+            mesh_connected=True,
+            mower_inhibited=True,
+            top_75mm_vwc=16.0,
+            bot_190mm_vwc=22.0,
+        ),
+        ZoneLiveState(
+            spec=specs["bed_1"],
+            valve_is_on=False,
+            mesh_connected=True,
+            mower_inhibited=False,
+            top_75mm_vwc=18.0,
+            bot_190mm_vwc=23.0,
+        ),
+    ]
+    held_plan = plan_hydraulic_batch(mowing_zones, schedule_enabled=True, max_flow_lpm=32.0)
+    assert held_plan.active_zone_ids == ("bed_1",)
+
+    # Case 2: If lawn_1 was already running when Luba 3 starts mowing, it cuts off immediately
+    running_when_mower_starts = [
+        ZoneLiveState(
+            spec=specs["lawn_1"],
+            valve_is_on=True,
+            mesh_connected=True,
+            mower_inhibited=True,
+            top_75mm_vwc=17.0,
+            active_seconds=120.0,
+        )
+    ]
+    cutoff_plan = plan_hydraulic_batch(
+        running_when_mower_starts, schedule_enabled=True, max_flow_lpm=32.0
+    )
+    assert cutoff_plan.zones_to_close == ("lawn_1",)
+    assert cutoff_plan.active_zone_ids == ()
+
+    # Case 3: Once Luba 3 completes the area (mower_inhibited=False), lawn_1 waters immediately
+    post_mow_zones = [
+        ZoneLiveState(
+            spec=specs["lawn_1"],
+            valve_is_on=False,
+            mesh_connected=True,
+            mower_inhibited=False,
+            top_75mm_vwc=16.0,
+            bot_190mm_vwc=22.0,
+        )
+    ]
+    water_plan = plan_hydraulic_batch(post_mow_zones, schedule_enabled=True, max_flow_lpm=32.0)
+    assert water_plan.active_zone_ids == ("lawn_1",)
+    assert water_plan.zones_to_open == ("lawn_1",)

@@ -37,12 +37,45 @@ cd firmware && cp secrets.yaml.example secrets.yaml && uvx esphome config mini-1
 
 ## Hierarchical water routing from the main Toro pit system
 
-Connect the water feed of one or more Mini-16 submodules to a lateral controlled by an upstream Toro pit solenoid (for example `patio_feeder`). In **Jupiter Garden** (**Settings > Devices & services > Configure > Add zone**):
+Connect the water feed of one or more Mini-16 submodules to a lateral controlled by an upstream Toro pit solenoid (for example `patio_feeder`). In **Jupiter Garden** (**Settings > Devices & services > Configure**):
 
-1. Register the upstream Toro pit valve with `is_feeder_only: true` (for example `zone_id: patio_feeder`). It never waters on its own.
-2. Register each pot channel (`1 to 16`) with `parent_zone_id: patio_feeder`, `valve_entity_id: switch.<mini16>_submodule_12v_ro_inlet_valve`, `selector_number_entity_id: number.<mini16>_active_drip_port_0_parked_1_16_pot`, `selector_port: 1..16`, and `design_flow_lpm: 1.2`.
+1. Select **Add zone** and register the upstream Toro pit valve with `is_feeder_only: true` (for example `zone_id: patio_feeder`). It never waters on its own.
+2. Select **Bulk-register a 16-outlet Mini-16 planter submodule**, enter `submodule_prefix`, `display_prefix`, `esphome_node_slug`, and `parent_zone_id: patio_feeder`, and save to create `<prefix>_pot_01` through `<prefix>_pot_16`.
 
-When any pot drops below `trigger_vwc_pct`, `jupiter_garden` reserves `1.2 L/min` inside the main `32.0 L/min` pump budget, indexes the submodule cam to that pot's port while depressurised, opens the master valve and `patio_feeder` Toro valve, and opens the Mini-16 inlet valve. Multiple Mini-16 submodules run one pot each in parallel (`4 x 1.2 = 4.8 L/min`), step sequentially through queued thirsty pots on each puck, and park at Sector `0` (`All-Pinched`) before closing `patio_feeder`.
+When any pot drops below `trigger_vwc_pct`, `jupiter_garden` reserves `1.2 L/min` inside the `32.0 L/min` pump budget and indexes the cam while depressurised. It pushes that outlet's `mL` pulse dose, opens the master and `patio_feeder` valves, and opens the Mini-16 inlet valve. Multiple Mini-16 submodules run one pot each in parallel (`4 x 1.2 = 4.8 L/min`), step sequentially through queued thirsty pots on each puck, and park at Sector `0` (`All-Pinched`) before closing `patio_feeder`.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/rule/end-dark.svg"><img alt="" src="https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/rule/end-light.svg" width="50%"></picture></p>
+
+## Configure individual outlets by plant type
+
+Every outlet (`01` through `16`) stores its own plant species profile, moisture thresholds, and millilitre pulse limit. You can assign species presets either on the ESPHome node (`select.<node>_outlet_01_plant_profile` .. `outlet_16_plant_profile`) or in Home Assistant via `jupiter_garden.configure_outlet`. When you supply `pot_volume_litres`, `jupiter_garden` scales the pulse dose to match the pot volume (`30 to 3000 mL`).
+
+**Configure two outlets on the same Mini-16 puck for different plant species**
+
+```yaml
+action: jupiter_garden.configure_outlet
+data:
+  zone_id: verandah_1_pot_03
+  plant_profile: succulent_cactus
+---
+action: jupiter_garden.configure_outlet
+data:
+  zone_id: verandah_1_pot_07
+  plant_profile: citrus_fruiting
+  pot_volume_litres: 15.0
+```
+
+| `plant_profile` | Trigger (`% VWC`) | Cutoff (`% VWC`) | Default dose (`mL`) | Pot volume fraction | Priority |
+| --- | --- | --- | --- | --- | --- |
+| `disabled` | `0.0` | `0.0` | `0` | `0%` | `1` |
+| `succulent_cactus` | `10.0` | `22.0` | `80` | `4%` | `35` |
+| `mediterranean_herb` | `16.0` | `28.0` | `150` | `6%` | `45` |
+| `native_planter` | `18.0` | `30.0` | `220` | `7%` | `50` |
+| `flowering_shrub` | `22.0` | `34.0` | `320` | `8%` | `60` |
+| `citrus_fruiting` | `24.0` | `36.0` | `500` | `9%` | `65` |
+| `tropical_foliage` | `28.0` | `42.0` | `400` | `10%` | `70` |
+| `vegetable_soft_herb` | `30.0` | `44.0` | `550` | `11%` | `80` |
+| `fern_moisture_loving` | `34.0` | `48.0` | `300` | `10%` | `85` |
 
 **See also**
 

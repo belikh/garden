@@ -1,12 +1,13 @@
 # JUP-GARDEN-MINI-16 Rev A — 17-Sector 16-Tube Pinch-Cam Selector, 12V RO Inlet Shutoff,
-# YF-S401 Millilitre Flow Counter, and 16-Channel AC-Coupled 316L Hairpin Pot Moisture Scanner.
+# YF-S401 Millilitre Flow Counter, Per-Outlet Plant Type Profiles, and 16-Ch 316L Pot Scanner.
 #
-# Safety invariants:
-#   1. Stepper NEVER indexes while inlet_feed_valve (GPIO4) is ON: selecting a port always closes
+# Safety & plant-care invariants:
+#   1. Each outlet (01..16) has its own persistent Plant Profile (Disabled, Succulent/Cactus,
+#      Mediterranean Herb, Native Planter, Flowering/Shrub, Citrus/Fruiting, Tropical Foliage,
+#      Vegetable/Soft Herb, Fern/Seedling) setting per-outlet target % VWC and max pulse mL.
+#   2. Stepper NEVER indexes while inlet_feed_valve (GPIO4) is ON: selecting a port always closes
 #      inlet_feed_valve and waits 300 ms to depressurise silicone sleeves to 0 kPa before stepping.
-#   2. Sector 0 is the Hall-homed All-Pinched park position (all 16 silicone sleeves squeezed shut).
-#   3. Inlet valve refuses to open at Sector 0 or when 802.11s mesh / HA API is disconnected, and
-#      GPIO5 1 kHz hardware charge-pump cuts power in 120 ms on MCU freeze.
+#   3. Sector 0 is the Hall-homed All-Pinched park position (all 16 silicone sleeves squeezed shut).
 
 globals:
   - id: inlet_valve_open
@@ -29,6 +30,22 @@ globals:
     type: int
     restore_value: false
     initial_value: "0"
+  - id: port_enabled
+    type: bool[17]
+    restore_value: false
+    initial_value: "{false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true}"
+  - id: port_dose_ml
+    type: float[17]
+    restore_value: false
+    initial_value: "{0, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250}"
+  - id: port_target_vwc
+    type: float[17]
+    restore_value: false
+    initial_value: "{0, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34}"
+  - id: ha_override_dose_ml
+    type: float
+    restore_value: false
+    initial_value: "0.0"
 
 output:
   - platform: ledc
@@ -76,6 +93,53 @@ stepper:
     deceleration: 1200 steps/s^2
 
 script:
+  - id: apply_outlet_plant_profile
+    mode: parallel
+    parameters:
+      outlet_num: int
+      profile_name: std::string
+    then:
+      - lambda: |-
+          if (outlet_num < 1 || outlet_num > 16) return;
+          if (profile_name == "Disabled") {
+            id(port_enabled)[outlet_num] = false;
+            id(port_dose_ml)[outlet_num] = 0.0f;
+            id(port_target_vwc)[outlet_num] = 0.0f;
+          } else if (profile_name == "Succulent / Cactus") {
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 80.0f;
+            id(port_target_vwc)[outlet_num] = 22.0f;
+          } else if (profile_name == "Mediterranean Herb") {
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 150.0f;
+            id(port_target_vwc)[outlet_num] = 28.0f;
+          } else if (profile_name == "Native Planter") {
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 220.0f;
+            id(port_target_vwc)[outlet_num] = 30.0f;
+          } else if (profile_name == "Citrus / Fruiting Tub") {
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 500.0f;
+            id(port_target_vwc)[outlet_num] = 36.0f;
+          } else if (profile_name == "Tropical Foliage") {
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 400.0f;
+            id(port_target_vwc)[outlet_num] = 42.0f;
+          } else if (profile_name == "Vegetable / Soft Herb") {
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 550.0f;
+            id(port_target_vwc)[outlet_num] = 44.0f;
+          } else if (profile_name == "Fern / Moisture-Loving") {
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 300.0f;
+            id(port_target_vwc)[outlet_num] = 48.0f;
+          } else {
+            // Flowering / Shrub Pot (default balanced profile)
+            id(port_enabled)[outlet_num] = true;
+            id(port_dose_ml)[outlet_num] = 320.0f;
+            id(port_target_vwc)[outlet_num] = 34.0f;
+          }
+
   - id: emergency_valve_shutoff
     mode: restart
     then:
@@ -102,6 +166,7 @@ script:
           target: 0
       - lambda: |-
           id(selected_port) = 0;
+          id(ha_override_dose_ml) = 0.0f;
       - number.set:
           id: active_drip_port
           value: 0
@@ -111,7 +176,6 @@ script:
     parameters:
       target_port: int
     then:
-      # Always close RO inlet valve & depressurise silicone sleeves before rotating cam!
       - if:
           condition:
             lambda: "return id(inlet_valve_open);"
@@ -121,9 +185,27 @@ script:
       - lambda: |-
           const int clamped = target_port < 0 ? 0 : (target_port > 16 ? 16 : target_port);
           id(selected_port) = clamped;
-          // 3200 microsteps/rev across 17 equal sectors (Sector 0 = All-Pinched Home, 1..16 = Pots)
+          id(ha_override_dose_ml) = 0.0f;
           const int target_steps = (clamped * 3200) / 17;
           id(pinch_cam_stepper).set_target(target_steps);
+
+select:
+  - { platform: template, id: outlet_01_profile, name: "Outlet 01 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 1, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_02_profile, name: "Outlet 02 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 2, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_03_profile, name: "Outlet 03 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 3, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_04_profile, name: "Outlet 04 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 4, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_05_profile, name: "Outlet 05 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 5, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_06_profile, name: "Outlet 06 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 6, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_07_profile, name: "Outlet 07 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 7, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_08_profile, name: "Outlet 08 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 8, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_09_profile, name: "Outlet 09 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 9, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_10_profile, name: "Outlet 10 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 10, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_11_profile, name: "Outlet 11 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 11, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_12_profile, name: "Outlet 12 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 12, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_13_profile, name: "Outlet 13 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 13, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_14_profile, name: "Outlet 14 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 14, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_15_profile, name: "Outlet 15 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 15, profile_name: !lambda "return x;" } } ] }
+  - { platform: template, id: outlet_16_profile, name: "Outlet 16 Plant Profile", entity_category: config, optimistic: true, restore_value: true, initial_option: "Flowering / Shrub Pot", options: ["Disabled", "Succulent / Cactus", "Mediterranean Herb", "Native Planter", "Flowering / Shrub Pot", "Citrus / Fruiting Tub", "Tropical Foliage", "Vegetable / Soft Herb", "Fern / Moisture-Loving"], set_action: [ { script.execute: { id: apply_outlet_plant_profile, outlet_num: 16, profile_name: !lambda "return x;" } } ] }
 
 number:
   - platform: template
@@ -142,15 +224,17 @@ number:
 
   - platform: template
     id: target_pot_dose_ml
-    name: "Target Dose Volume per Pulse"
+    name: "Active Outlet Dose Override"
     unit_of_measurement: "mL"
-    min_value: 25
+    min_value: 0
     max_value: 3000
-    step: 25
+    step: 10
     initial_value: ${default_dose_ml}
     optimistic: true
-    restore_value: true
+    restore_value: false
     icon: "mdi:cup-water"
+    set_action:
+      - lambda: "id(ha_override_dose_ml) = x;"
 
 button:
   - platform: template
@@ -175,8 +259,9 @@ switch:
       - if:
           condition:
             lambda: |-
+              const int p = id(selected_port);
               return id(mesh_peer_link).state && id(ha_api).is_connected() &&
-                     id(selected_port) >= 1 && id(selected_port) <= 16;
+                     p >= 1 && p <= 16 && id(port_enabled)[p];
           then:
             - lambda: |-
                 id(inlet_valve_open) = true;
@@ -191,7 +276,7 @@ switch:
           else:
             - logger.log:
                 level: WARN
-                format: "Refusing to open Mini-16 inlet valve: port=0 (parked) or mesh/API offline"
+                format: "Refusing to open Mini-16 inlet valve: port=0, outlet disabled, or mesh/API offline"
             - switch.template.publish:
                 id: inlet_feed_valve
                 state: OFF
@@ -199,7 +284,6 @@ switch:
       - script.execute: emergency_valve_shutoff
 
 sensor:
-  # J6 Pin 4 (GPIO14): YF-S401 Miniature Hall Flow Meter (5880 pulses/L = 5.88 pulses/mL)
   - platform: pulse_counter
     id: submodule_flow_lpm
     name: "Submodule Drip Flow Rate"
@@ -225,7 +309,6 @@ sensor:
       filters:
         - lambda: "return x / 5.88f;"
 
-  # GPIO6 (PCNT0): Shared 16:1 CD74HC4067 AC-Coupled 316L Hairpin Pot Moisture Oscillator (/64)
   - platform: pulse_counter
     id: mux_raw_khz
     pin: GPIO6
@@ -235,13 +318,11 @@ sensor:
     internal: true
     filters:
       - lambda: |-
-          // pulses/min -> oscillator MHz after 74HC4060 /64 prescaler
           return (x / 60.0f) * 64.0f / 1000000.0f;
     on_value:
       then:
         - lambda: |-
             const int ch = id(mux_scan_index);
-            // Map 4.16 MHz (dry potting mix) .. 1.80 MHz (saturated potting mix) -> 0..55% VWC
             float vwc = (${pot_dry_mhz} - x) / (${pot_dry_mhz} - ${pot_wet_mhz}) * 50.0f;
             if (vwc < 0.0f) vwc = 0.0f;
             if (vwc > 60.0f) vwc = 60.0f;
@@ -292,11 +373,26 @@ interval:
             id(emergency_valve_shutoff).execute();
             return;
           }
-          if (id(inlet_valve_open) && !isnan(id(submodule_total_ml).state)) {
-            const float delivered = id(submodule_total_ml).state - id(dose_start_ml);
-            if (delivered >= id(target_pot_dose_ml).state) {
-              ESP_LOGI("mini16_guard", "Delivered %.0f mL target on port %d — closing inlet valve",
-                       delivered, id(selected_port));
+          const int p = id(selected_port);
+          if (id(inlet_valve_open) && p >= 1 && p <= 16) {
+            const float limit_ml = id(ha_override_dose_ml) > 0.0f ? id(ha_override_dose_ml) : id(port_dose_ml)[p];
+            if (!isnan(id(submodule_total_ml).state) && limit_ml > 0.0f) {
+              const float delivered = id(submodule_total_ml).state - id(dose_start_ml);
+              if (delivered >= limit_ml) {
+                ESP_LOGI("mini16_guard", "Outlet %d reached %.0f mL plant dose — closing inlet valve", p, delivered);
+                id(inlet_feed_valve).turn_off();
+                return;
+              }
+            }
+            esphome::sensor::Sensor *pots[16] = {
+              id(pot_01_vwc), id(pot_02_vwc), id(pot_03_vwc), id(pot_04_vwc),
+              id(pot_05_vwc), id(pot_06_vwc), id(pot_07_vwc), id(pot_08_vwc),
+              id(pot_09_vwc), id(pot_10_vwc), id(pot_11_vwc), id(pot_12_vwc),
+              id(pot_13_vwc), id(pot_14_vwc), id(pot_15_vwc), id(pot_16_vwc),
+            };
+            const float cur_vwc = pots[p - 1]->state;
+            if (!isnan(cur_vwc) && id(port_target_vwc)[p] > 0.0f && cur_vwc >= id(port_target_vwc)[p]) {
+              ESP_LOGI("mini16_guard", "Outlet %d reached %.1f%% plant target VWC — closing inlet valve", p, cur_vwc);
               id(inlet_feed_valve).turn_off();
             }
           }

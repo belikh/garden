@@ -17,6 +17,8 @@ from .const import (
     CONF_BOT_VWC_ENTITY,
     CONF_CUTOFF_ENTITY,
     CONF_DESIGN_FLOW_LPM,
+    CONF_DOSE_NUMBER_ENTITY,
+    CONF_ENABLED,
     CONF_HUB_NAME,
     CONF_IS_FEEDER_ONLY,
     CONF_IS_FOUNDATION,
@@ -28,11 +30,15 @@ from .const import (
     CONF_MAX_RUNTIME_MIN,
     CONF_MESH_ENTITY,
     CONF_MIN_PRESSURE_KPA,
+    CONF_MOWER_INHIBIT_ENTITY,
     CONF_PARENT_ZONE_ID,
+    CONF_PLANT_PROFILE,
+    CONF_POT_VOLUME_LITRES,
     CONF_PRIORITY,
     CONF_RAIN_INHIBIT_ENTITY,
     CONF_SELECTOR_ENTITY,
     CONF_SELECTOR_PORT,
+    CONF_TARGET_DOSE_ML,
     CONF_TARGET_VWC_PCT,
     CONF_TOP_VWC_ENTITY,
     CONF_TRIGGER_VWC_PCT,
@@ -49,6 +55,7 @@ from .const import (
     DEFAULT_MAX_FLOW_LPM,
     DEFAULT_MIN_PRESSURE_KPA,
     DOMAIN,
+    PLANT_PROFILES,
 )
 
 
@@ -126,6 +133,36 @@ def _zone_schema() -> vol.Schema:
             vol.Optional(CONF_SELECTOR_PORT, default=0): vol.All(
                 vol.Coerce(int), vol.Range(min=0, max=16)
             ),
+            vol.Optional(CONF_DOSE_NUMBER_ENTITY, default=""): str,
+            vol.Optional(CONF_PLANT_PROFILE, default="custom"): vol.In(
+                ["custom", *PLANT_PROFILES.keys()]
+            ),
+            vol.Optional(CONF_POT_VOLUME_LITRES, default=0.0): vol.All(
+                vol.Coerce(float), vol.Range(min=0.0, max=500.0)
+            ),
+            vol.Optional(CONF_TARGET_DOSE_ML, default=0.0): vol.All(
+                vol.Coerce(float), vol.Range(min=0.0, max=5000.0)
+            ),
+            vol.Optional(CONF_MOWER_INHIBIT_ENTITY, default=""): str,
+            vol.Optional(CONF_ENABLED, default=True): bool,
+        }
+    )
+
+
+def _mini16_submodule_schema() -> vol.Schema:
+    """Build the schema for bulk-registering all 16 outlets of a Mini-16 planter submodule."""
+    return vol.Schema(
+        {
+            vol.Required("submodule_prefix"): str,
+            vol.Required("display_prefix"): str,
+            vol.Required("esphome_node_slug"): str,
+            vol.Optional(CONF_PARENT_ZONE_ID, default=""): str,
+            vol.Optional(CONF_PLANT_PROFILE, default="flowering_shrub"): vol.In(
+                list(PLANT_PROFILES.keys())
+            ),
+            vol.Required(CONF_DESIGN_FLOW_LPM, default=1.2): vol.All(
+                vol.Coerce(float), vol.Range(min=0.1, max=10.0)
+            ),
         }
     )
 
@@ -168,7 +205,7 @@ class JupiterGardenOptionsFlow(OptionsFlow):
         """Present options menu for hub parameters or zone registration."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["hub_settings", "add_zone", "clear_zones"],
+            menu_options=["hub_settings", "add_zone", "add_mini16_submodule", "clear_zones"],
         )
 
     async def async_step_hub_settings(
@@ -190,15 +227,60 @@ class JupiterGardenOptionsFlow(OptionsFlow):
         """Register or replace an irrigated zone / Toro pit."""
         current = self._merged()
         if user_input is not None:
+            record = dict(user_input)
+            if record.get(CONF_PLANT_PROFILE, "custom") != "custom":
+                for preset_key in (CONF_TRIGGER_VWC_PCT, CONF_TARGET_VWC_PCT, CONF_PRIORITY):
+                    record.pop(preset_key, None)
             zones = [
                 z
                 for z in current.get(CONF_ZONES, [])
-                if z.get(CONF_ZONE_ID) != user_input[CONF_ZONE_ID]
+                if z.get(CONF_ZONE_ID) != record[CONF_ZONE_ID]
             ]
-            zones.append(user_input)
+            zones.append(record)
             updated = {**current, CONF_ZONES: zones}
             return self.async_create_entry(title="", data=updated)
         return self.async_show_form(step_id="add_zone", data_schema=_zone_schema())
+
+    async def async_step_add_mini16_submodule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Bulk-register 16 individually configurable outlets for one Mini-16 submodule."""
+        current = self._merged()
+        if user_input is not None:
+            prefix = str(user_input["submodule_prefix"]).strip().lower().replace(" ", "_")
+            disp = str(user_input["display_prefix"]).strip()
+            slug = str(user_input["esphome_node_slug"]).strip().lower().replace("-", "_")
+            parent_id = str(user_input.get(CONF_PARENT_ZONE_ID, "")).strip()
+            profile = str(user_input.get(CONF_PLANT_PROFILE, "flowering_shrub"))
+            flow_lpm = float(user_input.get(CONF_DESIGN_FLOW_LPM, 1.2))
+
+            new_ids = {f"{prefix}_pot_{port:02d}" for port in range(1, 17)}
+            zones = [z for z in current.get(CONF_ZONES, []) if z.get(CONF_ZONE_ID) not in new_ids]
+            for port in range(1, 17):
+                zones.append(
+                    {
+                        CONF_ZONE_ID: f"{prefix}_pot_{port:02d}",
+                        CONF_ZONE_NAME: f"{disp} Outlet {port:02d}",
+                        CONF_VALVE_ENTITY: f"switch.{slug}_submodule_12v_ro_inlet_valve",
+                        CONF_TOP_VWC_ENTITY: f"sensor.{slug}_pot_{port:02d}_moisture",
+                        CONF_MESH_ENTITY: f"binary_sensor.{slug}_802_11s_mesh_peer_link",
+                        CONF_LOCATE_BUTTON_ENTITY: f"button.{slug}_locate_pit_3_min_strobe",
+                        CONF_DESIGN_FLOW_LPM: flow_lpm,
+                        CONF_MAX_RUNTIME_MIN: 15.0,
+                        CONF_PARENT_ZONE_ID: parent_id,
+                        CONF_SELECTOR_ENTITY: f"number.{slug}_active_drip_port_0_parked_1_16_pot",
+                        CONF_SELECTOR_PORT: port,
+                        CONF_DOSE_NUMBER_ENTITY: f"number.{slug}_active_outlet_dose_override",
+                        CONF_PLANT_PROFILE: profile,
+                        CONF_ENABLED: profile != "disabled",
+                    }
+                )
+            updated = {**current, CONF_ZONES: zones}
+            return self.async_create_entry(title="", data=updated)
+        return self.async_show_form(
+            step_id="add_mini16_submodule",
+            data_schema=_mini16_submodule_schema(),
+        )
 
     async def async_step_clear_zones(
         self, user_input: dict[str, Any] | None = None

@@ -10,7 +10,16 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from .const import (
     ATTR_ALL_FAULTED,
     ATTR_ZONE_ID,
+    CONF_ENABLED,
+    CONF_MOWER_INHIBIT_ENTITY,
+    CONF_PLANT_PROFILE,
+    CONF_POT_VOLUME_LITRES,
+    CONF_TARGET_DOSE_ML,
+    CONF_TARGET_VWC_PCT,
+    CONF_TRIGGER_VWC_PCT,
     DOMAIN,
+    PLANT_PROFILES,
+    SERVICE_CONFIGURE_OUTLET,
     SERVICE_LOCATE_PIT,
     SERVICE_RESET_LEARNED_FLOWS,
     SERVICE_RUN_CYCLE,
@@ -36,6 +45,25 @@ LOCATE_SCHEMA = vol.Schema(
 RESET_LEARNED_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_ZONE_ID, default=""): str,
+    }
+)
+
+CONFIGURE_OUTLET_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ZONE_ID): str,
+        vol.Optional(CONF_PLANT_PROFILE): vol.In(["custom", *PLANT_PROFILES.keys()]),
+        vol.Optional(CONF_POT_VOLUME_LITRES): vol.All(
+            vol.Coerce(float), vol.Range(min=0.0, max=500.0)
+        ),
+        vol.Optional(CONF_TARGET_DOSE_ML): vol.All(
+            vol.Coerce(float), vol.Range(min=0.0, max=5000.0)
+        ),
+        vol.Optional(CONF_TRIGGER_VWC_PCT): vol.All(
+            vol.Coerce(float), vol.Range(min=5.0, max=55.0)
+        ),
+        vol.Optional(CONF_TARGET_VWC_PCT): vol.All(vol.Coerce(float), vol.Range(min=8.0, max=60.0)),
+        vol.Optional(CONF_MOWER_INHIBIT_ENTITY): str,
+        vol.Optional(CONF_ENABLED): bool,
     }
 )
 
@@ -73,6 +101,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: JupiterGardenConfigEntry
             for coord in _iter_coordinators(hass):
                 await coord.async_reset_learned_flows(zone_id)
 
+        async def _handle_configure_outlet(call: ServiceCall) -> None:
+            zone_id = str(call.data[ATTR_ZONE_ID])
+            updates = dict(call.data)
+            for coord in _iter_coordinators(hass):
+                await coord.async_configure_outlet(zone_id, updates)
+
         hass.services.async_register(DOMAIN, SERVICE_RUN_CYCLE, _handle_run_cycle)
         hass.services.async_register(DOMAIN, SERVICE_STOP_ALL, _handle_stop_all)
         hass.services.async_register(
@@ -83,6 +117,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: JupiterGardenConfigEntry
             SERVICE_RESET_LEARNED_FLOWS,
             _handle_reset_learned,
             schema=RESET_LEARNED_SCHEMA,
+        )
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_CONFIGURE_OUTLET,
+            _handle_configure_outlet,
+            schema=CONFIGURE_OUTLET_SCHEMA,
         )
 
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
@@ -99,6 +139,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: JupiterGardenConfigEntr
             SERVICE_STOP_ALL,
             SERVICE_LOCATE_PIT,
             SERVICE_RESET_LEARNED_FLOWS,
+            SERVICE_CONFIGURE_OUTLET,
         ):
             if hass.services.has_service(DOMAIN, srv):
                 hass.services.async_remove(DOMAIN, srv)

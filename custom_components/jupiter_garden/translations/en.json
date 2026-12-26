@@ -27,6 +27,7 @@
         "menu_options": {
           "hub_settings": "Edit pump envelope and trunk sensors",
           "add_zone": "Register or update an irrigated zone / Toro pit",
+          "add_mini16_submodule": "Bulk-register a 16-outlet Mini-16 planter submodule",
           "clear_zones": "Clear all registered zones"
         }
       },
@@ -66,7 +67,24 @@
           "parent_zone_id": "Upstream parent feeder zone ID (for Mini-16 planter submodules)",
           "is_feeder_only": "Feeder-only trunk/pit valve supplying downstream Mini-16 submodules",
           "selector_number_entity_id": "Mini-16 pinch-cam port selector number entity ID",
-          "selector_port": "Mini-16 drip port number (1 to 16, or 0 for direct valve)"
+          "selector_port": "Mini-16 drip port number (1 to 16, or 0 for direct valve)",
+          "dose_number_entity_id": "Mini-16 active outlet mL dose number entity ID",
+          "plant_profile": "Plant type profile preset",
+          "pot_volume_litres": "Pot soil volume (L, auto-scales mL dose)",
+          "target_dose_ml": "Explicit pulse dose limit (mL)",
+          "mower_inhibit_entity_id": "Robotic mower dry-turf hold entity ID",
+          "enabled": "Outlet / zone enabled"
+        }
+      },
+      "add_mini16_submodule": {
+        "title": "Bulk-register 16-outlet Mini-16 planter submodule",
+        "data": {
+          "submodule_prefix": "Submodule ID prefix (for example verandah_1)",
+          "display_prefix": "Display name prefix (for example Verandah Planters 1)",
+          "esphome_node_slug": "ESPHome node entity slug (for example jup_garden_mini16_verandah_1)",
+          "parent_zone_id": "Upstream parent Toro feeder zone ID",
+          "plant_profile": "Initial plant profile for outlets 01-16",
+          "design_flow_lpm": "Per-outlet drip flow rate (L/min)"
         }
       }
     }

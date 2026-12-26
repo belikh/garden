@@ -198,6 +198,34 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
         await self._async_save_learned()
         await self.async_refresh()
 
+    async def async_configure_outlet(self, zone_id: str, updates: dict[str, Any]) -> bool:
+        """Update plant profile, pot volume, dose mL, VWC thresholds, or mower inhibit."""
+        current = self._cfg()
+        raw_zones = [dict(item) for item in current.get(CONF_ZONES, [])]
+        matched = False
+        for item in raw_zones:
+            if str(item.get("zone_id", "")) == zone_id:
+                new_profile = updates.get("plant_profile")
+                if new_profile is not None and new_profile != "custom":
+                    for reset_key in (
+                        "trigger_vwc_pct",
+                        "target_vwc_pct",
+                        "target_dose_ml",
+                        "priority",
+                    ):
+                        if reset_key not in updates:
+                            item.pop(reset_key, None)
+                for key, val in updates.items():
+                    if key != "zone_id" and val is not None:
+                        item[key] = val
+                matched = True
+                break
+        if not matched:
+            return False
+        new_options = {**self.config_entry.options, CONF_ZONES: raw_zones}
+        self.hass.config_entries.async_update_entry(self.config_entry, options=new_options)
+        return True
+
     async def async_locate_pit(self, zone_id: str = "", *, all_faulted: bool = False) -> list[str]:
         """Press the upward CapBeaconLens 3-minute strobe button on target pit(s)."""
         specs_by_id = {s.zone_id: s for s in self.zone_specs()}
@@ -246,16 +274,20 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
 
     async def _async_set_selector_port(self, entity_id: str, port: int) -> None:
         """Index a Mini-16 pinch-cam selector number entity when its target port differs."""
+        await self._async_set_number(entity_id, float(port))
+
+    async def _async_set_number(self, entity_id: str, value: float) -> None:
+        """Set a Home Assistant number entity when its value differs."""
         if not entity_id:
             return
         cur_val = _read_float(self.hass, entity_id)
-        if cur_val is not None and int(round(cur_val)) == port:
+        if cur_val is not None and abs(cur_val - value) < 0.05:
             return
         if self.hass.services.has_service("number", "set_value"):
             await self.hass.services.async_call(
                 "number",
                 "set_value",
-                {"entity_id": entity_id, "value": port},
+                {"entity_id": entity_id, "value": value},
                 blocking=True,
             )
 
@@ -289,6 +321,7 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
                     spec=spec,
                     valve_is_on=is_on,
                     mesh_connected=_read_bool(self.hass, spec.mesh_link_entity_id),
+                    mower_inhibited=bool(_read_bool(self.hass, spec.mower_inhibit_entity_id)),
                     top_75mm_vwc=_read_float(self.hass, spec.top_vwc_entity_id),
                     bot_190mm_vwc=bot_vwc,
                     wetting_cutoff_reached=bool(
@@ -473,6 +506,10 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
                         await self._async_set_switch(inlet_ent, turn_on=False)
                     await self._async_set_selector_port(sel_entity, target_port)
 
+            # 2B. Push per-outlet plant dose (mL) to active Mini-16 submodules before opening
+            for dose_entity, dose_ml in batch.dose_targets_ml:
+                await self._async_set_number(dose_entity, dose_ml)
+
             # 3. Open master trunk valve, then parent feeder valves, then leaf/submodule valves
             if batch.master_valve_open and master_entity:
                 await self._async_set_switch(master_entity, turn_on=True)
@@ -516,6 +553,10 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
                 "effective_flow_lpm": z.effective_flow_lpm,
                 "learned_pressure_kpa": z.learned_pressure_kpa,
                 "learned_samples": z.learned_samples,
+                "plant_profile": z.spec.plant_profile,
+                "target_dose_ml": z.spec.target_dose_ml,
+                "enabled": z.spec.enabled,
+                "mower_inhibited": z.mower_inhibited,
                 "is_foundation_perimeter": z.spec.is_foundation_perimeter,
             }
             for z in live_zones
