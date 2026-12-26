@@ -62,7 +62,11 @@
           "priority": "Scheduling priority (1 to 100)",
           "x_m": "Property X coordinate (m)",
           "y_m": "Property Y coordinate (m)",
-          "is_foundation_perimeter": "House slab-perimeter reactive-clay guard pit"
+          "is_foundation_perimeter": "House slab-perimeter reactive-clay guard pit",
+          "parent_zone_id": "Upstream parent feeder zone ID (for Mini-16 planter submodules)",
+          "is_feeder_only": "Feeder-only trunk/pit valve supplying downstream Mini-16 submodules",
+          "selector_number_entity_id": "Mini-16 pinch-cam port selector number entity ID",
+          "selector_port": "Mini-16 drip port number (1 to 16, or 0 for direct valve)"
         }
       }
     }

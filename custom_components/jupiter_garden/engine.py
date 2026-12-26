@@ -67,6 +67,8 @@ def _zone_needs_water(
     foundation_max_vwc: float,
 ) -> tuple[bool, float]:
     """Return (needs_water, moisture_deficit_pct) for an idle zone."""
+    if z.spec.is_feeder_only:
+        return (False, 0.0)
     if z.mesh_connected is False or z.wetting_cutoff_reached or z.subsurface_leak_alert:
         return (False, 0.0)
     if z.spec.is_foundation_perimeter:
@@ -96,9 +98,15 @@ def plan_hydraulic_batch(
     foundation_max_vwc: float = DEFAULT_FOUNDATION_MAX_VWC,
     deep_percolation_delta_vwc: float = DEFAULT_DEEP_PERCOLATION_DELTA_VWC,
 ) -> HydraulicBatchPlan:
-    """Pack concurrent thirsty zones inside the pump's sweet-spot hydraulic envelope."""
+    """Pack concurrent thirsty zones and Mini-16 planter submodules inside the pump envelope."""
+    selector_entities = tuple(
+        dict.fromkeys(
+            z.spec.selector_number_entity_id for z in zones if z.spec.selector_number_entity_id
+        )
+    )
     if not schedule_enabled:
         to_close = tuple(z.spec.zone_id for z in zones if z.valve_is_on)
+        parked_selectors = tuple((sel_id, 0) for sel_id in selector_entities)
         return HydraulicBatchPlan(
             active_zone_ids=(),
             queued_zone_ids=(),
@@ -107,15 +115,28 @@ def plan_hydraulic_batch(
             zones_to_close=to_close,
             expected_flow_lpm=0.0,
             master_valve_open=False,
+            selector_targets=parked_selectors,
         )
+
+    zones_by_id = {z.spec.zone_id: z for z in zones}
+
+    def _parent_healthy(z: ZoneLiveState) -> bool:
+        if not z.spec.parent_zone_id:
+            return True
+        parent = zones_by_id.get(z.spec.parent_zone_id)
+        if parent is None:
+            return False
+        return parent.mesh_connected is not False and not parent.subsurface_leak_alert
 
     continuing: list[ZoneLiveState] = []
     cutoffs: list[str] = []
     candidates: list[tuple[int, float, ZoneLiveState]] = []
 
     for z in zones:
+        if z.spec.is_feeder_only:
+            continue
         if z.valve_is_on:
-            if _should_cutoff_active_zone(
+            if not _parent_healthy(z) or _should_cutoff_active_zone(
                 z,
                 rain_inhibit=rain_inhibit,
                 foundation_max_vwc=foundation_max_vwc,
@@ -125,6 +146,8 @@ def plan_hydraulic_batch(
             else:
                 continuing.append(z)
         else:
+            if not _parent_healthy(z):
+                continue
             thirsty, deficit = _zone_needs_water(
                 z,
                 rain_inhibit=rain_inhibit,
@@ -134,42 +157,65 @@ def plan_hydraulic_batch(
             if thirsty:
                 candidates.append((z.spec.priority, deficit, z))
 
-    # Keep continuing healthy zones first to prevent valve chatter, trimmed to flow/count budget.
     continuing.sort(key=lambda item: item.spec.priority, reverse=True)
-    selected: list[ZoneLiveState] = []
+    selected_leaves: list[ZoneLiveState] = []
+    used_selectors: dict[str, int] = {}
+    required_parents: set[str] = set()
     flow_used = 0.0
 
-    for z in continuing:
+    def _try_pack_leaf(z: ZoneLiveState, *, allow_oversize_solo: bool) -> bool:
+        nonlocal flow_used
+        sel_ent = z.spec.selector_number_entity_id
+        if sel_ent and sel_ent in used_selectors:
+            return False
+        pid = z.spec.parent_zone_id
+        extra_parent = 1 if (pid and pid not in required_parents) else 0
+        total_valves_after = len(selected_leaves) + len(required_parents) + 1 + extra_parent
+        if total_valves_after > max_concurrent_valves:
+            return False
         z_flow = z.effective_flow_lpm
-        fits_count = len(selected) < max_concurrent_valves
-        fits_flow = (flow_used + z_flow <= max_flow_lpm) or not selected
-        if fits_count and fits_flow:
-            selected.append(z)
-            flow_used += z_flow
-        else:
+        fits_flow = (flow_used + z_flow <= max_flow_lpm) or (
+            not selected_leaves and (not allow_oversize_solo or z_flow <= max_flow_lpm * 1.25)
+        )
+        if not fits_flow:
+            return False
+        selected_leaves.append(z)
+        flow_used += z_flow
+        if sel_ent:
+            used_selectors[sel_ent] = z.spec.selector_port
+        if pid:
+            required_parents.add(pid)
+        return True
+
+    for z in continuing:
+        if not _try_pack_leaf(z, allow_oversize_solo=False):
             cutoffs.append(z.spec.zone_id)
 
-    # Sort queued candidates by (priority DESC, deficit DESC) and knapsack-pack remaining flow.
     candidates.sort(key=lambda row: (row[0], row[1]), reverse=True)
     queued_ids: list[str] = []
 
     for _prio, _deficit, z in candidates:
-        z_flow = z.effective_flow_lpm
-        fits_count = len(selected) < max_concurrent_valves
-        fits_flow = (flow_used + z_flow <= max_flow_lpm) or (
-            not selected and z_flow <= max_flow_lpm * 1.25
-        )
-        if fits_count and fits_flow:
-            selected.append(z)
-            flow_used += z_flow
-        else:
+        if not _try_pack_leaf(z, allow_oversize_solo=True):
             queued_ids.append(z.spec.zone_id)
 
-    selected_ids = tuple(z.spec.zone_id for z in selected)
+    selected_all: list[ZoneLiveState] = [z for z in zones if z.spec.zone_id in required_parents]
+    selected_parent_ids = {z.spec.zone_id for z in selected_all}
+    for z in selected_leaves:
+        if z.spec.zone_id not in selected_parent_ids:
+            selected_all.append(z)
+
+    for z in zones:
+        if z.spec.is_feeder_only and z.valve_is_on and z.spec.zone_id not in required_parents:
+            cutoffs.append(z.spec.zone_id)
+
+    selected_ids = tuple(z.spec.zone_id for z in selected_all)
     selected_set = set(selected_ids)
-    to_open = tuple(z.spec.zone_id for z in selected if not z.valve_is_on)
+    to_open = tuple(z.spec.zone_id for z in selected_all if not z.valve_is_on)
     to_close = tuple(
         z.spec.zone_id for z in zones if z.valve_is_on and z.spec.zone_id not in selected_set
+    )
+    selector_targets = tuple(
+        (sel_id, used_selectors.get(sel_id, 0)) for sel_id in selector_entities
     )
 
     return HydraulicBatchPlan(
@@ -180,6 +226,7 @@ def plan_hydraulic_batch(
         zones_to_close=to_close,
         expected_flow_lpm=round(flow_used, 2),
         master_valve_open=bool(selected_ids),
+        selector_targets=selector_targets,
     )
 
 
@@ -500,7 +547,7 @@ def evaluate_emitter_diagnostics(
     static_decay_alert_kpa: float = DEFAULT_STATIC_DECAY_ALERT_KPA,
 ) -> EmitterDiagnosticReport:
     """Detect clogged drippers, dirty pump filters, popped spray heads, and weeping valves."""
-    active_zones = [z for z in zones if z.valve_is_on]
+    active_zones = [z for z in zones if z.valve_is_on and not z.spec.is_feeder_only]
     active_ids = tuple(z.spec.zone_id for z in active_zones)
     expected_flow = sum(z.effective_flow_lpm for z in active_zones)
 

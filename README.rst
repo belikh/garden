@@ -96,7 +96,7 @@ Hardware
    :width: 20
    :alt:
 
-Three KiCad 10 boards for JLCPCB assembly and four 3D-printed in-ground Toro pit parts built in SolidCraft generate from scripts in ``hardware/scripts/``. Physical PCB fabrication and bench VNA tuning have not run yet.
+Four KiCad 10 boards for JLCPCB assembly and nine 3D-printed in-ground Toro pit and Mini-16 planter parts built in SolidCraft generate from scripts in ``hardware/scripts/``. Physical PCB fabrication and bench VNA tuning have not run yet.
 
 .. list-table::
    :header-rows: 1
@@ -117,6 +117,12 @@ Three KiCad 10 boards for JLCPCB assembly and four 3D-printed in-ground Toro pit
    * - |home-l| |home-d| ``toro-pit-assembly``
      - Toro ``1012765`` screwless
      - SolidCraft screwless in-ground kit: ``ToroTraversableCap`` (``+14 mm`` ``19°`` mower-safe dome with flush stepped T-flange ``CapBeaconLens`` upward light-pipe window and ``38°`` upward-tilted ``24 GHz`` mmWave cradle), ``DivingBellHood``, and ``TaperLockCradle``.
+   * - |cpu-l| |cpu-d| ``jup-garden-mini-16``
+     - 88 × 88 mm (4L ENIG)
+     - 16-pot planter submodule: ``ESP32-S3`` 802.11s mesh, ``12 to 48 VDC`` ``LM76005`` buck, ``TMC2209`` silent stepper driver, ``12 V`` RO inlet valve with ``1 kHz`` fail-safe, ``YF-S401`` ``mL`` flow counter, and 16-channel AC-coupled ``CD74HC4067`` ``316L`` pot moisture scanner across four 8-pole WAGO blocks.
+   * - |spr-l| |spr-d| ``mini16-planter-puck``
+     - Ø 136 × 94 mm screwless
+     - SolidCraft 17-sector ``16``-tube silicone pinch-cam rotary selector (Sector ``0`` pinches all ``16`` ``4 mm`` drip sleeves shut; zero 3D-printed wet seals), upper dry-bell PCB dome, and ``16x`` ``PotHairpinStake`` ``316L`` pot clips.
 
 |
 
@@ -188,7 +194,7 @@ Firmware and control
    * - Module
      - Behaviour
    * - |drop-l| |drop-d| ``plan_hydraulic_batch``
-     - Packs concurrent thirsty zones inside ``<= 32.0 L/min`` and ``<= 5`` valves using auto-learned per-zone flows, cutting off at ``75 mm`` target ``% VWC`` or ``+3.0%`` ``190 mm`` rise.
+     - Packs concurrent thirsty zones and ``Mini-16`` planter submodules inside ``<= 32.0 L/min``, opening upstream Toro feeder valves automatically and stepping each submodule pinch-cam while depressurised.
    * - |cpu-l| |cpu-d| ``observe_zone_flow_signature``
      - Learns each zone's real ``L/min`` and ``kPa`` from one pump-shed flow and pressure pair (solo runs plus ``Q ~ sqrt(P)`` batch steps) and separates clogged emitters from fouled pump filters.
    * - |bolt-l| |bolt-d| ``evaluate_hydraulic_safety``
@@ -211,6 +217,7 @@ Regenerate the KiCad 10 boards and SolidCraft CAD models, validate the ESPHome r
 
    python3 hardware/scripts/generate_pcbs.py
    python3 hardware/scripts/generate_enclosure.py
+   python3 hardware/scripts/generate_mini16_enclosure.py
    uv run ruff check .
    uv run mypy
    uv run pytest -q

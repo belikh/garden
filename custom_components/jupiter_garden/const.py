@@ -34,6 +34,10 @@ CONF_PRIORITY = "priority"
 CONF_X_M = "x_m"
 CONF_Y_M = "y_m"
 CONF_IS_FOUNDATION = "is_foundation_perimeter"
+CONF_PARENT_ZONE_ID = "parent_zone_id"
+CONF_IS_FEEDER_ONLY = "is_feeder_only"
+CONF_SELECTOR_ENTITY = "selector_number_entity_id"
+CONF_SELECTOR_PORT = "selector_port"
 
 DEFAULT_HUB_NAME = "Jupiter Garden Mesh"
 DEFAULT_MAX_FLOW_LPM = 32.0

@@ -2579,6 +2579,889 @@ def build_probe_bridge_board() -> tuple[KiCadBoard, Path]:
     return b, out_path
 
 
+# ---------------------------------------------------------------------------
+# BOARD 4: JUP-GARDEN-MINI-16 (88 x 88 mm 16-Pot Pinch-Cam & 16-Ch TDT Submodule)
+# ---------------------------------------------------------------------------
+
+
+def build_mini16_planter_board() -> tuple[KiCadBoard, Path]:
+    ox, oy = 20.0, 20.0
+    W, H = 88.0, 88.0
+    b = KiCadBoard("jup-garden-mini-16", W, H, layers_4=True, ox=ox, oy=oy)
+    b.add_rounded_board_outline(r=10.0)
+
+    # 4 x M3 grounded screwless snap-pin holes (71.0 x 71.0 mm pattern inside Mini16DryBellCover)
+    for idx, (mx, my) in enumerate(
+        [(8.5, 8.5), (W - 8.5, 8.5), (8.5, H - 8.5), (W - 8.5, H - 8.5)], start=1
+    ):
+        b.add_component(
+            PlacedComponent(
+                f"H{idx}",
+                "SNAP_PIN",
+                "MountingHole.pretty/MountingHole_3.2mm_M3_Pad.kicad_mod",
+                ox + mx,
+                oy + my,
+                0,
+                {"1": "GND"},
+            )
+        )
+
+    u1_nets = {
+        "1": "GND",
+        "2": "+3V3",
+        "3": "EN",
+        "4": "INLET_VALVE_EN",  # GPIO4  -> 12V RO Inlet Shutoff Solenoid
+        "5": "VALVE_HB",  # GPIO5  -> 1 kHz Charge-Pump Hardware Interlock
+        "6": "MUX_TDT_PCNT",  # GPIO6  -> PCNT0: 16-Ch AC-Coupled 316L Pot Moisture Frequency
+        "12": "VBUS_IN_ADC",  # GPIO8  -> ADC1_CH7 12-48V input bus monitor
+        "13": "USB_DN",  # GPIO19 -> USB-C D-
+        "14": "USB_DP",  # GPIO20 -> USB-C D+
+        "16": "LOCATOR_3V3",  # GPIO46 -> Top-Lid RGB Status/Locator Beacon
+        "17": "MUX_S0",  # GPIO9  -> CD74HC4067 S0
+        "18": "MUX_S1",  # GPIO10 -> CD74HC4067 S1
+        "19": "MUX_S2",  # GPIO11 -> CD74HC4067 S2
+        "20": "MUX_S3",  # GPIO12 -> CD74HC4067 S3
+        "21": "HALL_HOME",  # GPIO13 -> Notch-Cam Sector 0 Hall Home Sensor
+        "22": "ML_FLOW_PCNT",  # GPIO14 -> YF-S401 Millilitre Flow Turbine (5880 pulses/L)
+        "27": "GPIO0_BOOT",  # GPIO0  -> SW2 BOOT
+        "31": "STEP_PUL",  # GPIO38 -> TMC2209 STEP
+        "32": "STEP_DIR",  # GPIO39 -> TMC2209 DIR
+        "33": "STEP_ENN",  # GPIO40 -> TMC2209 ENN
+        "34": "STEP_UART",  # GPIO41 -> TMC2209 PDN_UART
+        "35": "STEP_DIAG",  # GPIO42 -> TMC2209 StallGuard4 DIAG
+        "40": "GND",
+        "41": "GND",
+    }
+    b.add_component(
+        PlacedComponent(
+            "U1",
+            "ESP32-S3-WROOM-1U-N16R8",
+            "RF_Module.pretty/ESP32-S3-WROOM-1U.kicad_mod",
+            ox + 48.0,
+            oy + 35.0,
+            90,
+            u1_nets,
+            lcsc="C2913206",
+            mpn="ESP32-S3-WROOM-1U-N16R8",
+            package_label="ESP32-S3-WROOM-1U",
+        )
+    )
+
+    # West-Edge USB-C, 12-48V IN/THRU, and 12V RO Inlet Shutoff Solenoid
+    b.add_component(
+        PlacedComponent(
+            "J1",
+            "USB-C-16P",
+            "Connector_USB.pretty/USB_C_Receptacle_HRO_TYPE-C-31-M-12.kicad_mod",
+            ox + 6.5,
+            oy + 24.0,
+            90,
+            {
+                "A1": "GND",
+                "B12": "GND",
+                "A12": "GND",
+                "B1": "GND",
+                "SH": "GND",
+                "A4": "VUSB_5V",
+                "B9": "VUSB_5V",
+                "A9": "VUSB_5V",
+                "B4": "VUSB_5V",
+                "A5": "USB_CC1",
+                "B5": "USB_CC2",
+                "A6": "USB_DP",
+                "B6": "USB_DP",
+                "A7": "USB_DN",
+                "B7": "USB_DN",
+            },
+            lcsc="C165948",
+            mpn="TYPE-C-31-M-12",
+            package_label="USB-C-SMD-16P",
+        )
+    )
+    j2 = b.add_component(
+        PlacedComponent(
+            "J2",
+            "12_48V_IN",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_236-402_1x02_P5.00mm_45Degree.kicad_mod",
+            ox + 9.0,
+            oy + 38.0,
+            90,
+            {"1": "V48_RAW", "2": "GND"},
+            lcsc="C2908682",
+            mpn="236-402",
+            package_label="WAGO-236-402-P5mm",
+        )
+    )
+    j3 = b.add_component(
+        PlacedComponent(
+            "J3",
+            "12_48V_THRU",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_236-402_1x02_P5.00mm_45Degree.kicad_mod",
+            ox + 9.0,
+            oy + 50.0,
+            90,
+            {"1": "V48_RAW", "2": "GND"},
+            lcsc="C2908682",
+            mpn="236-402",
+            package_label="WAGO-236-402-P5mm",
+        )
+    )
+    j4 = b.add_component(
+        PlacedComponent(
+            "J4",
+            "12V_RO_INLET_VALVE",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_2601-1102_1x02_P3.50mm_Horizontal.kicad_mod",
+            ox + 8.5,
+            oy + 63.0,
+            90,
+            {"1": "+12V", "2": "INLET_VALVE_SW"},
+            lcsc="C2908660",
+            mpn="2601-1102",
+            package_label="WAGO-2601-1102-LEVER",
+        )
+    )
+
+    # East-Edge Stepper Motor (NEMA14 Pancake) & Sensor/Locator Umbilical
+    j5 = b.add_component(
+        PlacedComponent(
+            "J5",
+            "NEMA14_STEPPER",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_2601-1104_1x04_P3.50mm_Horizontal.kicad_mod",
+            ox + 79.5,
+            oy + 32.5,
+            270,
+            {"1": "STEP_B2", "2": "STEP_B1", "3": "STEP_A1", "4": "STEP_A2"},
+            lcsc="C2908662",
+            mpn="2601-1104",
+            package_label="WAGO-2601-1104-LEVER",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "J6",
+            "HALL_MLFLOW_BEACON",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_2601-1105_1x05_P3.50mm_Horizontal.kicad_mod",
+            ox + 79.5,
+            oy + 49.0,
+            270,
+            {
+                "1": "+5V_SYS",
+                "2": "GND",
+                "3": "HALL_HOME",
+                "4": "ML_FLOW_PCNT",
+                "5": "LOCATOR_5V",
+            },
+            lcsc="C2908663",
+            mpn="2601-1105",
+            package_label="WAGO-2601-1105-LEVER",
+        )
+    )
+
+    # North & South 16-Pot 316L Hairpin Probe WAGO Banks (4 x 8-Pole = 16 Pots x [SIG, GND])
+    b.add_component(
+        PlacedComponent(
+            "J7",
+            "POTS_01_TO_04",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_2601-1108_1x08_P3.50mm_Horizontal.kicad_mod",
+            ox + 41.0,
+            oy + 8.5,
+            180,
+            {
+                "1": "GND",
+                "2": "POT4_SIG",
+                "3": "GND",
+                "4": "POT3_SIG",
+                "5": "GND",
+                "6": "POT2_SIG",
+                "7": "GND",
+                "8": "POT1_SIG",
+            },
+            lcsc="C2908666",
+            mpn="2601-1108",
+            package_label="WAGO-2601-1108-LEVER",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "J8",
+            "POTS_05_TO_08",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_2601-1108_1x08_P3.50mm_Horizontal.kicad_mod",
+            ox + 71.5,
+            oy + 8.5,
+            180,
+            {
+                "1": "GND",
+                "2": "POT8_SIG",
+                "3": "GND",
+                "4": "POT7_SIG",
+                "5": "GND",
+                "6": "POT6_SIG",
+                "7": "GND",
+                "8": "POT5_SIG",
+            },
+            lcsc="C2908666",
+            mpn="2601-1108",
+            package_label="WAGO-2601-1108-LEVER",
+        )
+    )
+    j9 = b.add_component(
+        PlacedComponent(
+            "J9",
+            "POTS_09_TO_12",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_2601-1108_1x08_P3.50mm_Horizontal.kicad_mod",
+            ox + 16.5,
+            oy + 79.5,
+            0,
+            {
+                "1": "POT9_SIG",
+                "2": "GND",
+                "3": "POT10_SIG",
+                "4": "GND",
+                "5": "POT11_SIG",
+                "6": "GND",
+                "7": "POT12_SIG",
+                "8": "GND",
+            },
+            lcsc="C2908666",
+            mpn="2601-1108",
+            package_label="WAGO-2601-1108-LEVER",
+        )
+    )
+    j10 = b.add_component(
+        PlacedComponent(
+            "J10",
+            "POTS_13_TO_16",
+            "TerminalBlock_WAGO.pretty/TerminalBlock_WAGO_2601-1108_1x08_P3.50mm_Horizontal.kicad_mod",
+            ox + 47.0,
+            oy + 79.5,
+            0,
+            {
+                "1": "POT13_SIG",
+                "2": "GND",
+                "3": "POT14_SIG",
+                "4": "GND",
+                "5": "POT15_SIG",
+                "6": "GND",
+                "7": "POT16_SIG",
+                "8": "GND",
+            },
+            lcsc="C2908666",
+            mpn="2601-1108",
+            package_label="WAGO-2601-1108-LEVER",
+        )
+    )
+
+    # Power Regulation: 12-48V -> U2 LM76005 (+12V 5A) -> U3 TPS563201 (+5V_SYS) -> U4 AMS1117 (+3V3)
+    f1 = b.add_component(
+        PlacedComponent(
+            "F1",
+            "3.15A_72V",
+            "Fuse.pretty/Fuse_1812_4532Metric.kicad_mod",
+            ox + 22.2,
+            oy + 38.0,
+            0,
+            {"1": "V48_RAW", "2": "V48_FUSED"},
+            lcsc="C70107",
+            mpn="045103.15MRL",
+            package_label="1812",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "D1",
+            "SMBJ58CA",
+            "Diode_SMD.pretty/D_SMB.kicad_mod",
+            ox + 22.2,
+            oy + 43.5,
+            0,
+            {"1": "GND", "2": "V48_FUSED"},
+            lcsc="C123794",
+            mpn="SMBJ58CA",
+            package_label="SMB",
+        )
+    )
+    d2 = b.add_component(
+        PlacedComponent(
+            "D2",
+            "SS56_REV_GUARD",
+            "Diode_SMD.pretty/D_SMB.kicad_mod",
+            ox + 22.2,
+            oy + 49.0,
+            180,
+            {"1": "V48_PROT", "2": "V48_FUSED"},
+            lcsc="C35722",
+            mpn="SS56",
+            package_label="SMB",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "U2",
+            "LM76005_12V_5A",
+            "Package_DFN_QFN.pretty/Texas_RNP0030B_WQFN-30-1EP_4x6mm_P0.5mm_EP1.8x4.5mm.kicad_mod",
+            ox + 29.5,
+            oy + 46.0,
+            0,
+            {
+                "1": "SW_12V",
+                "2": "SW_12V",
+                "3": "SW_12V",
+                "4": "GND",
+                "5": "GND",
+                "8": "+12V",
+                "12": "V48_PROT",
+                "13": "V48_PROT",
+                "14": "GND",
+                "17": "GND",
+                "18": "GND",
+                "19": "GND",
+                "20": "V48_PROT",
+                "21": "V48_PROT",
+                "22": "V48_PROT",
+                "23": "V48_PROT",
+                "24": "GND",
+                "25": "GND",
+                "26": "SW_12V",
+                "27": "SW_12V",
+                "28": "SW_12V",
+                "29": "SW_12V",
+                "30": "SW_12V",
+                "31": "GND",
+            },
+            lcsc="C507016",
+            mpn="LM76005RNPR",
+            package_label="WQFN-30-EP",
+        )
+    )
+    l1 = b.add_component(
+        PlacedComponent(
+            "L1",
+            "15uH_4A_SHIELDED",
+            "Inductor_SMD.pretty/L_6.3x6.3_H3.kicad_mod",
+            ox + 29.5,
+            oy + 35.5,
+            0,
+            {"1": "SW_12V", "2": "+12V"},
+            lcsc="C139512",
+            mpn="SWPA6045S150MT",
+            package_label="IND-6.3x6.3",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "U3",
+            "TPS563201_5V_SYS",
+            "Package_TO_SOT_SMD.pretty/SOT-23-6.kicad_mod",
+            ox + 29.5,
+            oy + 27.5,
+            0,
+            {
+                "1": "GND",
+                "2": "SW_5V_SYS",
+                "3": "+12V",
+                "4": "+5V_SYS",
+                "5": "+12V",
+                "6": "BST_5V",
+            },
+            lcsc="C112047",
+            mpn="TPS563201DDCR",
+            package_label="SOT-23-6",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "L2",
+            "4.7uH_4A",
+            "Inductor_SMD.pretty/L_6.3x6.3_H3.kicad_mod",
+            ox + 21.5,
+            oy + 27.5,
+            0,
+            {"1": "SW_5V_SYS", "2": "+5V_SYS"},
+            lcsc="C139506",
+            mpn="SWPA6045S4R7NT",
+            package_label="IND-6.3x6.3",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "U4",
+            "AMS1117-3.3",
+            "Package_TO_SOT_SMD.pretty/SOT-223-3_TabPin2.kicad_mod",
+            ox + 34.5,
+            oy + 21.5,
+            0,
+            {"1": "GND", "2": "+3V3", "3": "+5V_SYS"},
+            lcsc="C6186",
+            mpn="AMS1117-3.3",
+            package_label="SOT-223",
+        )
+    )
+
+    # 12V RO Inlet Shutoff Solenoid MOSFET + 1 kHz Charge-Pump Watchdog
+    q1 = b.add_component(
+        PlacedComponent(
+            "Q1",
+            "AOD4184A_INLET",
+            "Package_TO_SOT_SMD.pretty/TO-252-2.kicad_mod",
+            ox + 22.0,
+            oy + 63.0,
+            0,
+            {"1": "INLET_G_SAFE", "2": "INLET_VALVE_SW", "3": "GND"},
+            lcsc="C25794",
+            mpn="AOD4184A",
+            package_label="TO-252",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "D3",
+            "SS34_FLYBACK",
+            "Diode_SMD.pretty/D_SMA.kicad_mod",
+            ox + 22.0,
+            oy + 55.5,
+            0,
+            {"1": "+12V", "2": "INLET_VALVE_SW"},
+            lcsc="C8678",
+            mpn="SS34",
+            package_label="SMA",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "D4",
+            "BAT54S_WD",
+            "Package_TO_SOT_SMD.pretty/SOT-23.kicad_mod",
+            ox + 31.5,
+            oy + 57.5,
+            0,
+            {"1": "GND", "2": "HB_PUMP_OK", "3": "HB_AC"},
+            lcsc="C73589",
+            mpn="BAT54S",
+            package_label="SOT-23",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "Q2",
+            "AO3400A_V_GATE",
+            "Package_TO_SOT_SMD.pretty/SOT-23.kicad_mod",
+            ox + 31.5,
+            oy + 63.5,
+            0,
+            {"1": "HB_PUMP_OK", "2": "INLET_G_SAFE", "3": "INLET_VALVE_EN"},
+            lcsc="C20917",
+            mpn="AO3400A",
+            package_label="SOT-23",
+        )
+    )
+
+    # U5: TMC2209-LA Silent StealthChop2 + StallGuard4 Stepper Driver for 17-Sector Pinch-Cam
+    u5 = b.add_component(
+        PlacedComponent(
+            "U5",
+            "TMC2209-LA",
+            "Package_DFN_QFN.pretty/QFN-28-1EP_5x5mm_P0.5mm_EP3.75x3.75mm.kicad_mod",
+            ox + 68.5,
+            oy + 27.5,
+            0,
+            {
+                "1": "STEP_B2",
+                "2": "STEP_ENN",
+                "3": "GND",
+                "11": "STEP_DIAG",
+                "14": "STEP_UART",
+                "15": "+3V3",
+                "16": "STEP_PUL",
+                "18": "GND",
+                "19": "STEP_DIR",
+                "21": "STEP_A2",
+                "22": "+12V",
+                "23": "GND",
+                "24": "STEP_A1",
+                "26": "STEP_B1",
+                "27": "GND",
+                "28": "+12V",
+                "29": "GND",
+            },
+            lcsc="C2761977",
+            mpn="TMC2209-LA-T",
+            package_label="QFN-28-5x5",
+        )
+    )
+
+    # U6: CD74HC4067SM96 16:1 Pot Moisture Multiplexer + AC-Coupled 4 MHz Oscillator (U7 + U8)
+    u6 = b.add_component(
+        PlacedComponent(
+            "U6",
+            "CD74HC4067SM96",
+            "Package_SO.pretty/SSOP-24_5.3x8.2mm_P0.65mm.kicad_mod",
+            ox + 46.5,
+            oy + 61.5,
+            270,
+            {
+                "1": "MUX_COM",
+                "2": "POT8_SIG",
+                "3": "POT7_SIG",
+                "4": "POT6_SIG",
+                "5": "POT5_SIG",
+                "6": "POT4_SIG",
+                "7": "POT3_SIG",
+                "8": "POT2_SIG",
+                "9": "POT1_SIG",
+                "10": "MUX_S0",
+                "11": "MUX_S1",
+                "12": "GND",
+                "13": "MUX_S3",
+                "14": "MUX_S2",
+                "15": "GND",
+                "16": "POT16_SIG",
+                "17": "POT15_SIG",
+                "18": "POT14_SIG",
+                "19": "POT13_SIG",
+                "20": "POT12_SIG",
+                "21": "POT11_SIG",
+                "22": "POT10_SIG",
+                "23": "POT9_SIG",
+                "24": "+3V3",
+            },
+            lcsc="C92170",
+            mpn="CD74HC4067SM96",
+            package_label="SSOP-24",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "U7",
+            "SN74LVC1G14_OSC",
+            "Package_TO_SOT_SMD.pretty/SOT-23-5.kicad_mod",
+            ox + 61.5,
+            oy + 65.5,
+            0,
+            {"2": "TDT_MUX_IN", "3": "GND", "4": "TDT_MUX_4M", "5": "+3V3"},
+            lcsc="C7829",
+            mpn="SN74LVC1G14DBVR",
+            package_label="SOT-23-5",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "U8",
+            "74HC4060_DIV64",
+            "Package_SO.pretty/SOIC-16_3.9x9.9mm_P1.27mm.kicad_mod",
+            ox + 63.5,
+            oy + 54.0,
+            0,
+            {"4": "MUX_TDT_PCNT", "8": "GND", "11": "TDT_MUX_4M", "12": "GND", "16": "+3V3"},
+            lcsc="C5601",
+            mpn="74HC4060D,653",
+            package_label="SOIC-16",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "U9",
+            "74LV1T34_LOCATOR",
+            "Package_TO_SOT_SMD.pretty/SOT-23-5.kicad_mod",
+            ox + 71.0,
+            oy + 45.0,
+            0,
+            {"2": "LOCATOR_3V3", "3": "GND", "4": "LOCATOR_5V", "5": "+5V_SYS"},
+            lcsc="C100024",
+            mpn="SN74LV1T34DBVR",
+            package_label="SOT-23-5",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "SW1",
+            "RESET",
+            "Button_Switch_SMD.pretty/SW_SPST_TL3342.kicad_mod",
+            ox + 68.5,
+            oy + 19.0,
+            0,
+            {"1": "EN", "2": "GND"},
+            lcsc="C318884",
+            mpn="TS-1187A-B-A-B",
+            package_label="SW-SMD",
+        )
+    )
+    b.add_component(
+        PlacedComponent(
+            "SW2",
+            "BOOT",
+            "Button_Switch_SMD.pretty/SW_SPST_TL3342.kicad_mod",
+            ox + 60.0,
+            oy + 19.0,
+            0,
+            {"1": "GPIO0_BOOT", "2": "GND"},
+            lcsc="C318884",
+            mpn="TS-1187A-B-A-B",
+            package_label="SW-SMD",
+        )
+    )
+
+    mini_passives = [
+        (
+            "C1",
+            "4.7uF_100V",
+            "Capacitor_SMD.pretty/C_1206_3216Metric.kicad_mod",
+            22.2,
+            53.5,
+            0,
+            {"1": "V48_PROT", "2": "GND"},
+            "C24497",
+        ),
+        (
+            "C2",
+            "22uF_25V",
+            "Capacitor_SMD.pretty/C_1206_3216Metric.kicad_mod",
+            35.8,
+            35.5,
+            270,
+            {"1": "+12V", "2": "GND"},
+            "C12891",
+        ),
+        (
+            "C3",
+            "22uF_25V",
+            "Capacitor_SMD.pretty/C_1206_3216Metric.kicad_mod",
+            21.5,
+            21.5,
+            0,
+            {"1": "+5V_SYS", "2": "GND"},
+            "C12891",
+        ),
+        (
+            "C4",
+            "22uF_25V",
+            "Capacitor_SMD.pretty/C_1206_3216Metric.kicad_mod",
+            41.5,
+            21.5,
+            0,
+            {"1": "+3V3", "2": "GND"},
+            "C12891",
+        ),
+        (
+            "C6",
+            "100nF_C0G",
+            "Capacitor_SMD.pretty/C_0603_1608Metric.kicad_mod",
+            55.5,
+            65.5,
+            0,
+            {"1": "MUX_COM", "2": "TDT_MUX_IN"},
+            "C14663",
+        ),
+        (
+            "C7",
+            "100nF",
+            "Capacitor_SMD.pretty/C_0603_1608Metric.kicad_mod",
+            35.8,
+            57.5,
+            90,
+            {"1": "VALVE_HB", "2": "HB_AC"},
+            "C14663",
+        ),
+        (
+            "C8",
+            "100nF",
+            "Capacitor_SMD.pretty/C_0603_1608Metric.kicad_mod",
+            35.8,
+            63.5,
+            90,
+            {"1": "HB_PUMP_OK", "2": "GND"},
+            "C14663",
+        ),
+        (
+            "R1",
+            "5.1k",
+            "Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod",
+            13.5,
+            20.5,
+            0,
+            {"1": "USB_CC1", "2": "GND"},
+            "C23186",
+        ),
+        (
+            "R2",
+            "5.1k",
+            "Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod",
+            13.5,
+            27.5,
+            0,
+            {"1": "USB_CC2", "2": "GND"},
+            "C23186",
+        ),
+        (
+            "R6",
+            "2.2k",
+            "Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod",
+            61.5,
+            69.2,
+            0,
+            {"1": "TDT_MUX_4M", "2": "TDT_MUX_IN"},
+            "C22936",
+        ),
+        (
+            "R8",
+            "100k",
+            "Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod",
+            38.2,
+            63.5,
+            90,
+            {"1": "HB_PUMP_OK", "2": "GND"},
+            "C25803",
+        ),
+    ]
+    mp_map: dict[str, PlacedComponent] = {}
+    for ref, val, fp, px, py, rot, pnets, lcsc in mini_passives:
+        mp_map[ref] = b.add_component(
+            PlacedComponent(ref, val, fp, ox + px, oy + py, rot, pnets, lcsc=lcsc, mpn=val)
+        )
+
+    for c in b.components:
+        c.emit(b.net_ids)
+
+    # --- Power Busbar & Stepper / Valve High-Current Routing (Zero crossings & zero shorts!) ---
+    j2_p1 = j2.pad_pos("1", 0)
+    j3_p1 = j3.pad_pos("1", 0)
+    b.track([j2_p1, (ox + 5.5, j2_p1[1]), (ox + 5.5, j3_p1[1]), j3_p1], 1.3, "F.Cu", "V48_RAW")
+    b.track(
+        [j2_p1, (j2_p1[0], oy + 35.0), (f1.pad_pos("1")[0], oy + 35.0), f1.pad_pos("1")],
+        1.3,
+        "F.Cu",
+        "V48_RAW",
+    )
+    b.track([d2.pad_pos("1"), mp_map["C1"].pad_pos("1")], 1.0, "F.Cu", "V48_PROT")
+    b.track([l1.pad_pos("2"), mp_map["C2"].pad_pos("1")], 1.2, "F.Cu", "+12V")
+    b.via(ox + 35.8, oy + 32.0, "+12V", size=0.80, drill=0.40)
+    b.track([mp_map["C2"].pad_pos("1"), (ox + 35.8, oy + 32.0)], 1.2, "F.Cu", "+12V")
+    j4_p1 = j4.pad_pos("1", 0)
+    j4_p2 = j4.pad_pos("2", 0)
+    b.via(ox + 17.6, j4_p1[1], "+12V", size=0.80, drill=0.40)
+    b.track(
+        [(ox + 35.8, oy + 32.0), (ox + 17.6, oy + 32.0), (ox + 17.6, j4_p1[1])],
+        1.2,
+        "In2.Cu",
+        "+12V",
+    )
+    b.track([(ox + 17.6, j4_p1[1]), j4_p1], 1.2, "F.Cu", "+12V")
+    b.track([q1.pad_pos("2"), (q1.pad_pos("2")[0], j4_p2[1]), j4_p2], 1.1, "F.Cu", "INLET_VALVE_SW")
+
+    # TMC2209 -> J5 NEMA14 Stepper Phases (cleanly separated layers so zero crossing!)
+    b.track(
+        [
+            u5.pad_pos("1"),
+            (ox + 73.5, u5.pad_pos("1")[1]),
+            (ox + 73.5, j5.pad_pos("1", 0)[1]),
+            j5.pad_pos("1", 0),
+        ],
+        0.55,
+        "F.Cu",
+        "STEP_B2",
+    )
+    b.track(
+        [
+            u5.pad_pos("26"),
+            (ox + 73.0, oy + 23.2),
+            (ox + 75.5, oy + 23.2),
+            (ox + 75.5, j5.pad_pos("2", 0)[1]),
+            j5.pad_pos("2", 0),
+        ],
+        0.55,
+        "B.Cu",
+        "STEP_B1",
+    )
+    b.track(
+        [
+            u5.pad_pos("24"),
+            (u5.pad_pos("24")[0], oy + 22.0),
+            (ox + 76.8, oy + 22.0),
+            (ox + 76.8, j5.pad_pos("3", 0)[1]),
+            j5.pad_pos("3", 0),
+        ],
+        0.55,
+        "In2.Cu",
+        "STEP_A1",
+    )
+    b.via(u5.pad_pos("24")[0], oy + 22.0, "STEP_A1", size=0.55, drill=0.28)
+    b.track([u5.pad_pos("24"), (u5.pad_pos("24")[0], oy + 22.0)], 0.40, "F.Cu", "STEP_A1")
+    b.via(ox + 76.8, j5.pad_pos("3", 0)[1], "STEP_A1", size=0.55, drill=0.28)
+    b.track([(ox + 76.8, j5.pad_pos("3", 0)[1]), j5.pad_pos("3", 0)], 0.55, "F.Cu", "STEP_A1")
+
+    # South Pot Channels (U6 pins 23..16 face South directly toward J9/J10!)
+    south_pots = [
+        (u6.pad_pos("23"), j9.pad_pos("1", 0), "POT9_SIG"),
+        (u6.pad_pos("22"), j9.pad_pos("3", 0), "POT10_SIG"),
+        (u6.pad_pos("21"), j9.pad_pos("5", 0), "POT11_SIG"),
+        (u6.pad_pos("20"), j9.pad_pos("7", 0), "POT12_SIG"),
+        (u6.pad_pos("19"), j10.pad_pos("1", 0), "POT13_SIG"),
+        (u6.pad_pos("18"), j10.pad_pos("3", 0), "POT14_SIG"),
+        (u6.pad_pos("17"), j10.pad_pos("5", 0), "POT15_SIG"),
+        (u6.pad_pos("16"), j10.pad_pos("7", 0), "POT16_SIG"),
+    ]
+    for s_idx, (ps, pe, net_n) in enumerate(south_pots):
+        ly = oy + 66.8 + s_idx * 0.68
+        b.track([ps, (ps[0], ly)], 0.22, "F.Cu", net_n)
+        b.via(ps[0], ly, net_n, size=0.50, drill=0.25)
+        b.track([(ps[0], ly), (pe[0], ly)], 0.22, "B.Cu", net_n)
+        b.via(pe[0], oy + 73.0, net_n, size=0.50, drill=0.25)
+        b.track([(pe[0], ly), (pe[0], oy + 73.0)], 0.22, "In2.Cu", net_n)
+        b.track([(pe[0], oy + 73.0), pe], 0.25, "F.Cu", net_n)
+
+    # 4-Layer Planes: In1.Cu solid GND, B.Cu poured GND, In2.Cu +3V3 centre plane
+    b.add_copper_zone(
+        "GND", "In1.Cu", ox + 2.0, oy + 2.0, ox + W - 2.0, oy + H - 2.0, clearance=0.35, priority=2
+    )
+    b.add_copper_zone(
+        "GND", "B.Cu", ox + 2.0, oy + 2.0, ox + W - 2.0, oy + H - 2.0, clearance=0.35, priority=0
+    )
+    b.add_copper_zone(
+        "+3V3", "In2.Cu", ox + 38.0, oy + 24.0, ox + 72.0, oy + 66.0, clearance=0.35, priority=1
+    )
+
+    # Authentic Jupiter Design System Silkscreen & Conformal Mask Lines
+    b.graphics.extend(
+        render_jupiter_planet_mark(ox + 72.0, oy + 70.0, 4.0, layers=("F.SilkS",), stroke_w=0.22)
+    )
+    b.add_text("jupiter.au", ox + 72.0, oy + 75.5, "F.SilkS", size=0.95, thick=0.17)
+    b.add_text("JUP-GARDEN-MINI-16", ox + 44.0, oy + 16.0, "F.SilkS", size=0.95, thick=0.18)
+    b.add_text(
+        "16-POT PINCH-CAM & TDT SUBMODULE", ox + 44.0, oy + 17.8, "F.SilkS", size=0.72, thick=0.14
+    )
+    b.add_line(ox + 12.0, oy + 14.5, ox + W - 12.0, oy + 14.5, "F.SilkS", width=0.18, dash="dash")
+    b.add_line(ox + 12.0, oy + 73.8, ox + W - 12.0, oy + 73.8, "F.SilkS", width=0.18, dash="dash")
+
+    b.add_text("J7 POTS 1-4", ox + 28.0, oy + 13.3, "F.SilkS", size=0.72, thick=0.14)
+    b.add_text("J8 POTS 5-8", ox + 59.0, oy + 13.3, "F.SilkS", size=0.72, thick=0.14)
+    b.add_text("J9 POTS 9-12", ox + 28.0, oy + 75.0, "F.SilkS", size=0.72, thick=0.14)
+    b.add_text("J10 POTS 13-16", ox + 59.0, oy + 75.0, "F.SilkS", size=0.72, thick=0.14)
+
+    b.graphics.extend(
+        render_jupiter_planet_mark(ox + 18.0, oy + 24.0, 5.0, layers=("B.SilkS",), stroke_w=0.22)
+    )
+    b.add_text(
+        "JUP-GARDEN-MINI-16 · 16-POT SUBMODULE",
+        ox + 52.0,
+        oy + 22.0,
+        "B.SilkS",
+        size=1.05,
+        thick=0.18,
+    )
+    mini_manual = [
+        "BUS     J2/J3 12-48 VDC -> U2 LM76005 12V 5A + U3 5V + U4 3V3",
+        "INLET   J4 12V RO SHUTOFF VALVE (IO4 + IO5 1kHz FAIL-SAFE)",
+        "STEPPER J5 NEMA14 [B2 B1 A1 A2] TMC2209 (IO38-42) 17-SECTOR CAM",
+        "SENSORS J6 [+5V GND HALL(IO13) mL_FLOW(IO14) LID_LED(IO46)]",
+        "16xPOTS J7(1-4) J8(5-8) J9(9-12) J10(13-16) 316L AC TDT MUX",
+        "COPYRIGHT (C) 2026 JUPITER BELIC · ESP32-OPEN-MAC 802.11s",
+    ]
+    for idx, row in enumerate(mini_manual):
+        b.add_text(row, ox + 44.0, oy + 32.0 + idx * 4.2, "B.SilkS", size=0.80, thick=0.14)
+
+    out_path = b.write(HW_ROOT / "mini-16-node")
+    return b, out_path
+
+
 def export_and_verify(pcb_path: Path, skip_render: bool = False):
     out_dir = pcb_path.parent
     name = pcb_path.stem
@@ -2671,7 +3554,12 @@ def export_and_verify(pcb_path: Path, skip_render: bool = False):
 
 
 def main():
-    for builder in (build_universal_garden_node, build_lid_antenna_board, build_probe_bridge_board):
+    for builder in (
+        build_universal_garden_node,
+        build_lid_antenna_board,
+        build_probe_bridge_board,
+        build_mini16_planter_board,
+    ):
         _, pcb_path = builder()
         export_and_verify(pcb_path)
 

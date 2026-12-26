@@ -217,3 +217,121 @@ async def test_closed_loop_actuation_leak_shutoff_and_locator_beacon(
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert not hass.services.has_service(DOMAIN, SERVICE_RUN_CYCLE)
     assert not hass.services.has_service(DOMAIN, SERVICE_RESET_LEARNED_FLOWS)
+
+
+async def test_coordinator_mini16_parent_feeder_and_depressurised_port_step(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("switch.master_trunk", STATE_OFF)
+    hass.states.async_set("switch.pit_patio_feeder", STATE_OFF)
+    hass.states.async_set("switch.mini16_a_inlet", STATE_OFF)
+    hass.states.async_set("number.mini16_a_port", "0")
+    hass.states.async_set("binary_sensor.pit_patio_mesh", STATE_ON)
+    hass.states.async_set("binary_sensor.mini16_a_mesh", STATE_ON)
+    hass.states.async_set("sensor.mini16_a_pot_03_vwc", "15.0")
+    hass.states.async_set("sensor.mini16_a_pot_07_vwc", "19.0")
+
+    events_order: list[tuple[str, str, Any]] = []
+
+    assert await async_setup_component(hass, "switch", {})
+    await hass.async_block_till_done()
+
+    async def _sw_on(call: ServiceCall) -> None:
+        eid = str(call.data["entity_id"])
+        events_order.append(("switch_on", eid, STATE_ON))
+        hass.states.async_set(eid, STATE_ON)
+
+    async def _sw_off(call: ServiceCall) -> None:
+        eid = str(call.data["entity_id"])
+        events_order.append(("switch_off", eid, STATE_OFF))
+        hass.states.async_set(eid, STATE_OFF)
+
+    async def _num_set(call: ServiceCall) -> None:
+        eid = str(call.data["entity_id"])
+        val = int(call.data["value"])
+        # Verify inlet valve is ALWAYS closed when pinch-cam rotates!
+        assert _state(hass, "switch.mini16_a_inlet") == STATE_OFF
+        events_order.append(("set_port", eid, val))
+        hass.states.async_set(eid, str(val))
+
+    hass.services.async_register("switch", "turn_on", _sw_on)
+    hass.services.async_register("switch", "turn_off", _sw_off)
+    hass.services.async_register("number", "set_value", _num_set)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Jupiter Garden Mesh",
+        unique_id="jupiter_garden_mini16_test",
+        data={
+            "hub_name": "Jupiter Garden Mesh",
+            "master_valve_entity_id": "switch.master_trunk",
+            "max_concurrent_flow_lpm": 32.0,
+            "min_operating_pressure_kpa": 180.0,
+            "max_concurrent_valves": 5,
+            "zones": [
+                {
+                    "zone_id": "patio_feeder",
+                    "name": "Patio Feeder",
+                    "valve_entity_id": "switch.pit_patio_feeder",
+                    "mesh_link_entity_id": "binary_sensor.pit_patio_mesh",
+                    "design_flow_lpm": 20.0,
+                    "is_feeder_only": True,
+                },
+                {
+                    "zone_id": "pot_03",
+                    "name": "Pot 3",
+                    "valve_entity_id": "switch.mini16_a_inlet",
+                    "top_vwc_entity_id": "sensor.mini16_a_pot_03_vwc",
+                    "mesh_link_entity_id": "binary_sensor.mini16_a_mesh",
+                    "design_flow_lpm": 1.2,
+                    "trigger_vwc_pct": 24.0,
+                    "target_vwc_pct": 36.0,
+                    "parent_zone_id": "patio_feeder",
+                    "selector_number_entity_id": "number.mini16_a_port",
+                    "selector_port": 3,
+                },
+                {
+                    "zone_id": "pot_07",
+                    "name": "Pot 7",
+                    "valve_entity_id": "switch.mini16_a_inlet",
+                    "top_vwc_entity_id": "sensor.mini16_a_pot_07_vwc",
+                    "mesh_link_entity_id": "binary_sensor.mini16_a_mesh",
+                    "design_flow_lpm": 1.2,
+                    "trigger_vwc_pct": 24.0,
+                    "target_vwc_pct": 36.0,
+                    "parent_zone_id": "patio_feeder",
+                    "selector_number_entity_id": "number.mini16_a_port",
+                    "selector_port": 7,
+                },
+            ],
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    # Cycle 1: Indexes port -> 3, opens master, opens parent feeder, opens Mini-16 inlet!
+    assert _state(hass, "number.mini16_a_port") == "3"
+    assert _state(hass, "switch.master_trunk") == STATE_ON
+    assert _state(hass, "switch.pit_patio_feeder") == STATE_ON
+    assert _state(hass, "switch.mini16_a_inlet") == STATE_ON
+
+    # Cycle 2: Pot 3 reaches 37% VWC -> closes inlet first, steps cam 3 -> 7, re-opens inlet!
+    hass.states.async_set("sensor.mini16_a_pot_03_vwc", "37.0")
+    coord = entry.runtime_data
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+
+    assert _state(hass, "number.mini16_a_port") == "7"
+    assert _state(hass, "switch.pit_patio_feeder") == STATE_ON
+    assert _state(hass, "switch.mini16_a_inlet") == STATE_ON
+
+    # Cycle 3: Pot 7 reaches 38% VWC -> closes inlet, parks cam at 0, closes parent + master!
+    hass.states.async_set("sensor.mini16_a_pot_07_vwc", "38.0")
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+
+    assert _state(hass, "number.mini16_a_port") == "0"
+    assert _state(hass, "switch.mini16_a_inlet") == STATE_OFF
+    assert _state(hass, "switch.pit_patio_feeder") == STATE_OFF
+    assert _state(hass, "switch.master_trunk") == STATE_OFF

@@ -148,8 +148,15 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
         self.auto_enabled = False
         self.manual_cycle_requested = False
         cfg = self._cfg()
+        parked_selectors: set[str] = set()
         for spec in self.zone_specs():
             await self._async_set_switch(spec.valve_entity_id, turn_on=False)
+            if (
+                spec.selector_number_entity_id
+                and spec.selector_number_entity_id not in parked_selectors
+            ):
+                await self._async_set_selector_port(spec.selector_number_entity_id, 0)
+                parked_selectors.add(spec.selector_number_entity_id)
             self._zone_opened_monotonic.pop(spec.zone_id, None)
             self._zone_start_bot_vwc.pop(spec.zone_id, None)
 
@@ -237,11 +244,32 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
                 blocking=True,
             )
 
+    async def _async_set_selector_port(self, entity_id: str, port: int) -> None:
+        """Index a Mini-16 pinch-cam selector number entity when its target port differs."""
+        if not entity_id:
+            return
+        cur_val = _read_float(self.hass, entity_id)
+        if cur_val is not None and int(round(cur_val)) == port:
+            return
+        if self.hass.services.has_service("number", "set_value"):
+            await self.hass.services.async_call(
+                "number",
+                "set_value",
+                {"entity_id": entity_id, "value": port},
+                blocking=True,
+            )
+
     def _collect_live_zones(self, now_mono: float) -> list[ZoneLiveState]:
-        """Read current Home Assistant entity states for every configured zone."""
+        """Read current Home Assistant entity states for every configured zone and Mini-16 pot."""
         live_list: list[ZoneLiveState] = []
         for spec in self.zone_specs():
-            is_on = bool(_read_bool(self.hass, spec.valve_entity_id))
+            switch_on = bool(_read_bool(self.hass, spec.valve_entity_id))
+            if spec.selector_number_entity_id and spec.selector_port > 0:
+                sel_val = _read_float(self.hass, spec.selector_number_entity_id)
+                port_matches = sel_val is not None and int(round(sel_val)) == spec.selector_port
+                is_on = switch_on and port_matches
+            else:
+                is_on = switch_on
             bot_vwc = _read_float(self.hass, spec.bot_vwc_entity_id)
             if is_on:
                 if spec.zone_id not in self._zone_opened_monotonic:
@@ -332,7 +360,9 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
             and (now_mono - self._last_close_monotonic) >= DEFAULT_PRIMING_GRACE_SEC
         )
 
-        current_expected_flow = sum(z.effective_flow_lpm for z in live_zones if z.valve_is_on)
+        current_expected_flow = sum(
+            z.effective_flow_lpm for z in live_zones if z.valve_is_on and not z.spec.is_feeder_only
+        )
         safety = evaluate_hydraulic_safety(
             live_zones,
             master_valve_is_on=master_on,
@@ -420,15 +450,44 @@ class JupiterGardenCoordinator(DataUpdateCoordinator[GardenSnapshot]):
 
         specs_by_id = {z.spec.zone_id: z.spec for z in live_zones}
         if not safety.emergency_shutoff_required:
-            for close_id in batch.zones_to_close:
-                await self._async_set_switch(specs_by_id[close_id].valve_entity_id, turn_on=False)
+            active_valve_entities = {
+                specs_by_id[zid].valve_entity_id for zid in batch.active_zone_ids
+            }
+            selector_valves: dict[str, str] = {}
+            for spec in specs_by_id.values():
+                if spec.selector_number_entity_id:
+                    selector_valves.setdefault(spec.selector_number_entity_id, spec.valve_entity_id)
 
+            # 1. Close any standalone valve no longer in the active batch
+            for close_id in batch.zones_to_close:
+                v_ent = specs_by_id[close_id].valve_entity_id
+                if v_ent not in active_valve_entities:
+                    await self._async_set_switch(v_ent, turn_on=False)
+
+            # 2. Depressurise & index Mini-16 pinch-cam selectors whose target port changed
+            for sel_entity, target_port in batch.selector_targets:
+                cur_val = _read_float(self.hass, sel_entity)
+                if cur_val is None or int(round(cur_val)) != target_port:
+                    inlet_ent = selector_valves.get(sel_entity, "")
+                    if inlet_ent:
+                        await self._async_set_switch(inlet_ent, turn_on=False)
+                    await self._async_set_selector_port(sel_entity, target_port)
+
+            # 3. Open master trunk valve, then parent feeder valves, then leaf/submodule valves
             if batch.master_valve_open and master_entity:
                 await self._async_set_switch(master_entity, turn_on=True)
 
-            for open_id in batch.zones_to_open:
-                await self._async_set_switch(specs_by_id[open_id].valve_entity_id, turn_on=True)
-                self._zone_opened_monotonic.setdefault(open_id, now_mono)
+            for zid in batch.active_zone_ids:
+                spec = specs_by_id[zid]
+                if spec.is_feeder_only:
+                    await self._async_set_switch(spec.valve_entity_id, turn_on=True)
+                    self._zone_opened_monotonic.setdefault(zid, now_mono)
+
+            for zid in batch.active_zone_ids:
+                spec = specs_by_id[zid]
+                if not spec.is_feeder_only:
+                    await self._async_set_switch(spec.valve_entity_id, turn_on=True)
+                    self._zone_opened_monotonic.setdefault(zid, now_mono)
 
             if not batch.master_valve_open:
                 if master_entity:

@@ -27,6 +27,10 @@ class ZoneSpec:
     x_m: float = 0.0
     y_m: float = 0.0
     is_foundation_perimeter: bool = False
+    parent_zone_id: str = ""
+    is_feeder_only: bool = False
+    selector_number_entity_id: str = ""
+    selector_port: int = 0
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> ZoneSpec:
@@ -49,6 +53,10 @@ class ZoneSpec:
             x_m=float(raw.get("x_m", 0.0)),
             y_m=float(raw.get("y_m", 0.0)),
             is_foundation_perimeter=bool(raw.get("is_foundation_perimeter", False)),
+            parent_zone_id=str(raw.get("parent_zone_id", "")),
+            is_feeder_only=bool(raw.get("is_feeder_only", False)),
+            selector_number_entity_id=str(raw.get("selector_number_entity_id", "")),
+            selector_port=int(raw.get("selector_port", 0)),
         )
 
 
@@ -120,6 +128,7 @@ class HydraulicBatchPlan:
     zones_to_close: tuple[str, ...]
     expected_flow_lpm: float
     master_valve_open: bool
+    selector_targets: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -18,6 +18,7 @@ from .const import (
     CONF_CUTOFF_ENTITY,
     CONF_DESIGN_FLOW_LPM,
     CONF_HUB_NAME,
+    CONF_IS_FEEDER_ONLY,
     CONF_IS_FOUNDATION,
     CONF_LEAK_ENTITY,
     CONF_LOCATE_BUTTON_ENTITY,
@@ -27,8 +28,11 @@ from .const import (
     CONF_MAX_RUNTIME_MIN,
     CONF_MESH_ENTITY,
     CONF_MIN_PRESSURE_KPA,
+    CONF_PARENT_ZONE_ID,
     CONF_PRIORITY,
     CONF_RAIN_INHIBIT_ENTITY,
+    CONF_SELECTOR_ENTITY,
+    CONF_SELECTOR_PORT,
     CONF_TARGET_VWC_PCT,
     CONF_TOP_VWC_ENTITY,
     CONF_TRIGGER_VWC_PCT,
@@ -116,6 +120,12 @@ def _zone_schema() -> vol.Schema:
             vol.Optional(CONF_X_M, default=0.0): vol.Coerce(float),
             vol.Optional(CONF_Y_M, default=0.0): vol.Coerce(float),
             vol.Optional(CONF_IS_FOUNDATION, default=False): bool,
+            vol.Optional(CONF_PARENT_ZONE_ID, default=""): str,
+            vol.Optional(CONF_IS_FEEDER_ONLY, default=False): bool,
+            vol.Optional(CONF_SELECTOR_ENTITY, default=""): str,
+            vol.Optional(CONF_SELECTOR_PORT, default=0): vol.All(
+                vol.Coerce(int), vol.Range(min=0, max=16)
+            ),
         }
     )
 

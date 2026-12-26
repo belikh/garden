@@ -1,0 +1,88 @@
+# JUP-GARDEN-MINI-16 Rev A — Core Silicon, 8 MB Octal PSRAM, Zero-Blob SDK, Bus Telemetry & Top Locator Strobe
+
+esphome:
+  name: ${node_name}
+  friendly_name: ${friendly_name}
+  comment: "${node_comment}"
+  min_version: 2026.11.0
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  partitions: partitions.csv
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_APP_NO_BLOBS: "y"
+      CONFIG_BT_ENABLED: "n"
+      CONFIG_ESP_COEX_SW_COEXIST_ENABLE: "n"
+      CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+external_components:
+  - source: ${esphome_components_source}
+    components: [openmac_wifi]
+
+sensor:
+  - platform: adc
+    id: vbus_in_voltage
+    name: "Input Bus Voltage"
+    pin: GPIO8
+    attenuation: 12db
+    update_interval: 15s
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    entity_category: diagnostic
+    filters:
+      - multiply: 19.333
+
+  - platform: internal_temperature
+    id: diving_bell_die_temp
+    name: "Dry Bell MCU Die Temperature"
+    update_interval: 30s
+    entity_category: diagnostic
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: cap_locator_beacon
+    name: "Submodule Top Locator Beacon"
+    pin: GPIO46
+    num_leds: 1
+    chipset: WS2812
+    rgb_order: GRB
+    rmt_symbols: 48
+    effects:
+      - strobe:
+          name: "Locate Submodule Strobe"
+          colors:
+            - state: true
+              brightness: 100%
+              red: 100%
+              green: 85%
+              blue: 15%
+              duration: 140ms
+            - state: false
+              duration: 140ms
+
+button:
+  - platform: template
+    id: locate_pit_strobe_btn
+    name: "Locate Pit 3-Min Strobe"
+    icon: "mdi:lighthouse-on"
+    on_press:
+      - light.turn_on:
+          id: cap_locator_beacon
+          brightness: 100%
+          effect: "Locate Submodule Strobe"
+      - delay: 3min
+      - light.turn_off: cap_locator_beacon

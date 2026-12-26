@@ -1,0 +1,302 @@
+# JUP-GARDEN-MINI-16 Rev A — 17-Sector 16-Tube Pinch-Cam Selector, 12V RO Inlet Shutoff,
+# YF-S401 Millilitre Flow Counter, and 16-Channel AC-Coupled 316L Hairpin Pot Moisture Scanner.
+#
+# Safety invariants:
+#   1. Stepper NEVER indexes while inlet_feed_valve (GPIO4) is ON: selecting a port always closes
+#      inlet_feed_valve and waits 300 ms to depressurise silicone sleeves to 0 kPa before stepping.
+#   2. Sector 0 is the Hall-homed All-Pinched park position (all 16 silicone sleeves squeezed shut).
+#   3. Inlet valve refuses to open at Sector 0 or when 802.11s mesh / HA API is disconnected, and
+#      GPIO5 1 kHz hardware charge-pump cuts power in 120 ms on MCU freeze.
+
+globals:
+  - id: inlet_valve_open
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: selected_port
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: mux_scan_index
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: dose_start_ml
+    type: float
+    restore_value: false
+    initial_value: "0.0"
+  - id: api_loss_sec
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+output:
+  - platform: ledc
+    id: valve_charge_pump_pwm
+    pin: GPIO5
+    frequency: 1000Hz
+  - platform: gpio
+    id: inlet_valve_gate
+    pin: GPIO4
+  - platform: gpio
+    id: mux_s0_pin
+    pin: GPIO9
+  - platform: gpio
+    id: mux_s1_pin
+    pin: GPIO10
+  - platform: gpio
+    id: mux_s2_pin
+    pin: GPIO11
+  - platform: gpio
+    id: mux_s3_pin
+    pin: GPIO12
+
+binary_sensor:
+  - platform: gpio
+    id: cam_hall_home
+    name: "Pinch-Cam Sector 0 Home Hall"
+    pin:
+      number: GPIO13
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    entity_category: diagnostic
+
+stepper:
+  - platform: a4988
+    id: pinch_cam_stepper
+    step_pin: GPIO38
+    dir_pin: GPIO39
+    sleep_pin:
+      number: GPIO40
+      inverted: true
+    max_speed: 600 steps/s
+    acceleration: 1200 steps/s^2
+    deceleration: 1200 steps/s^2
+
+script:
+  - id: emergency_valve_shutoff
+    mode: restart
+    then:
+      - output.set_level:
+          id: valve_charge_pump_pwm
+          level: 0%
+      - output.turn_off: inlet_valve_gate
+      - lambda: |-
+          id(inlet_valve_open) = false;
+      - switch.template.publish:
+          id: inlet_feed_valve
+          state: OFF
+
+  - id: home_pinch_cam
+    mode: restart
+    then:
+      - script.execute: emergency_valve_shutoff
+      - delay: 300ms
+      - stepper.report_position:
+          id: pinch_cam_stepper
+          position: 0
+      - stepper.set_target:
+          id: pinch_cam_stepper
+          target: 0
+      - lambda: |-
+          id(selected_port) = 0;
+      - number.set:
+          id: active_drip_port
+          value: 0
+
+  - id: index_to_drip_port
+    mode: restart
+    parameters:
+      target_port: int
+    then:
+      # Always close RO inlet valve & depressurise silicone sleeves before rotating cam!
+      - if:
+          condition:
+            lambda: "return id(inlet_valve_open);"
+          then:
+            - script.execute: emergency_valve_shutoff
+            - delay: 300ms
+      - lambda: |-
+          const int clamped = target_port < 0 ? 0 : (target_port > 16 ? 16 : target_port);
+          id(selected_port) = clamped;
+          // 3200 microsteps/rev across 17 equal sectors (Sector 0 = All-Pinched Home, 1..16 = Pots)
+          const int target_steps = (clamped * 3200) / 17;
+          id(pinch_cam_stepper).set_target(target_steps);
+
+number:
+  - platform: template
+    id: active_drip_port
+    name: "Active Drip Port (0=Parked, 1-16=Pot)"
+    min_value: 0
+    max_value: 16
+    step: 1
+    initial_value: 0
+    optimistic: true
+    icon: "mdi:valve"
+    set_action:
+      - script.execute:
+          id: index_to_drip_port
+          target_port: !lambda "return static_cast<int>(x);"
+
+  - platform: template
+    id: target_pot_dose_ml
+    name: "Target Dose Volume per Pulse"
+    unit_of_measurement: "mL"
+    min_value: 25
+    max_value: 3000
+    step: 25
+    initial_value: ${default_dose_ml}
+    optimistic: true
+    restore_value: true
+    icon: "mdi:cup-water"
+
+button:
+  - platform: template
+    id: home_cam_btn
+    name: "Home Pinch-Cam to All-Closed Sector 0"
+    icon: "mdi:rotate-left"
+    on_press:
+      - script.execute: home_pinch_cam
+
+switch:
+  - platform: template
+    id: inlet_feed_valve
+    name: "Submodule 12V RO Inlet Valve"
+    icon: "mdi:pipe-valve"
+    restore_mode: ALWAYS_OFF
+    lambda: "return id(inlet_valve_open);"
+    turn_on_action:
+      - wait_until:
+          timeout: 6s
+          condition:
+            lambda: "return !id(pinch_cam_stepper).has_reached_target() == false;"
+      - if:
+          condition:
+            lambda: |-
+              return id(mesh_peer_link).state && id(ha_api).is_connected() &&
+                     id(selected_port) >= 1 && id(selected_port) <= 16;
+          then:
+            - lambda: |-
+                id(inlet_valve_open) = true;
+                id(dose_start_ml) = isnan(id(submodule_total_ml).state) ? 0.0f : id(submodule_total_ml).state;
+            - output.set_level:
+                id: valve_charge_pump_pwm
+                level: 50%
+            - output.turn_on: inlet_valve_gate
+            - switch.template.publish:
+                id: inlet_feed_valve
+                state: ON
+          else:
+            - logger.log:
+                level: WARN
+                format: "Refusing to open Mini-16 inlet valve: port=0 (parked) or mesh/API offline"
+            - switch.template.publish:
+                id: inlet_feed_valve
+                state: OFF
+    turn_off_action:
+      - script.execute: emergency_valve_shutoff
+
+sensor:
+  # J6 Pin 4 (GPIO14): YF-S401 Miniature Hall Flow Meter (5880 pulses/L = 5.88 pulses/mL)
+  - platform: pulse_counter
+    id: submodule_flow_lpm
+    name: "Submodule Drip Flow Rate"
+    pin:
+      number: GPIO14
+      mode:
+        input: true
+        pullup: true
+    use_pcnt: true
+    internal_filter: 13us
+    update_interval: 2s
+    unit_of_measurement: "L/min"
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - lambda: "return x / 5880.0f;"
+    total:
+      id: submodule_total_ml
+      name: "Submodule Delivered Volume"
+      unit_of_measurement: "mL"
+      state_class: total_increasing
+      accuracy_decimals: 0
+      filters:
+        - lambda: "return x / 5.88f;"
+
+  # GPIO6 (PCNT0): Shared 16:1 CD74HC4067 AC-Coupled 316L Hairpin Pot Moisture Oscillator (/64)
+  - platform: pulse_counter
+    id: mux_raw_khz
+    pin: GPIO6
+    use_pcnt: true
+    internal_filter: 0us
+    update_interval: 200ms
+    internal: true
+    filters:
+      - lambda: |-
+          // pulses/min -> oscillator MHz after 74HC4060 /64 prescaler
+          return (x / 60.0f) * 64.0f / 1000000.0f;
+    on_value:
+      then:
+        - lambda: |-
+            const int ch = id(mux_scan_index);
+            // Map 4.16 MHz (dry potting mix) .. 1.80 MHz (saturated potting mix) -> 0..55% VWC
+            float vwc = (${pot_dry_mhz} - x) / (${pot_dry_mhz} - ${pot_wet_mhz}) * 50.0f;
+            if (vwc < 0.0f) vwc = 0.0f;
+            if (vwc > 60.0f) vwc = 60.0f;
+            esphome::sensor::Sensor *pots[16] = {
+              id(pot_01_vwc), id(pot_02_vwc), id(pot_03_vwc), id(pot_04_vwc),
+              id(pot_05_vwc), id(pot_06_vwc), id(pot_07_vwc), id(pot_08_vwc),
+              id(pot_09_vwc), id(pot_10_vwc), id(pot_11_vwc), id(pot_12_vwc),
+              id(pot_13_vwc), id(pot_14_vwc), id(pot_15_vwc), id(pot_16_vwc),
+            };
+            if (ch >= 0 && ch < 16) {
+              pots[ch]->publish_state(vwc);
+            }
+            const int next_ch = (ch + 1) & 0x0F;
+            id(mux_scan_index) = next_ch;
+            id(mux_s0_pin).set_state((next_ch & 0x01) != 0);
+            id(mux_s1_pin).set_state((next_ch & 0x02) != 0);
+            id(mux_s2_pin).set_state((next_ch & 0x04) != 0);
+            id(mux_s3_pin).set_state((next_ch & 0x08) != 0);
+
+  - { platform: template, id: pot_01_vwc, name: "Pot 01 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_02_vwc, name: "Pot 02 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_03_vwc, name: "Pot 03 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_04_vwc, name: "Pot 04 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_05_vwc, name: "Pot 05 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_06_vwc, name: "Pot 06 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_07_vwc, name: "Pot 07 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_08_vwc, name: "Pot 08 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_09_vwc, name: "Pot 09 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_10_vwc, name: "Pot 10 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_11_vwc, name: "Pot 11 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_12_vwc, name: "Pot 12 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_13_vwc, name: "Pot 13 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_14_vwc, name: "Pot 14 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_15_vwc, name: "Pot 15 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+  - { platform: template, id: pot_16_vwc, name: "Pot 16 Moisture", unit_of_measurement: "%", device_class: moisture, state_class: measurement, accuracy_decimals: 1 }
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (id(ha_api).is_connected()) {
+            id(api_loss_sec) = 0;
+          } else {
+            id(api_loss_sec) += 1;
+          }
+          if ((!id(mesh_peer_link).state || id(api_loss_sec) >= 5) && id(inlet_valve_open)) {
+            ESP_LOGW("mini16_guard", "Mesh/API lost — closing Mini-16 RO inlet valve");
+            id(emergency_valve_shutoff).execute();
+            return;
+          }
+          if (id(inlet_valve_open) && !isnan(id(submodule_total_ml).state)) {
+            const float delivered = id(submodule_total_ml).state - id(dose_start_ml);
+            if (delivered >= id(target_pot_dose_ml).state) {
+              ESP_LOGI("mini16_guard", "Delivered %.0f mL target on port %d — closing inlet valve",
+                       delivered, id(selected_port));
+              id(inlet_feed_valve).turn_off();
+            }
+          }

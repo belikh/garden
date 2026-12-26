@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-26T03:12:40",
+    "date": "2026-12-26T11:13:12",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -49,7 +49,7 @@
                         "x": 38.25,
                         "y": 26.5
                     },
-                    "uuid": "b411e134-ac92-4df1-8a72-04f5c6ae4296"
+                    "uuid": "810c53af-b88c-4335-bda0-a805744be05e"
                 }
             ],
             "severity": "error",
@@ -64,7 +64,7 @@
                         "x": 41.75,
                         "y": 26.5
                     },
-                    "uuid": "e6e1cf40-c884-49b7-9851-e4d95ebcda7d"
+                    "uuid": "6de40e17-5f0e-481d-8f64-e3feedcdf4d7"
                 },
                 {
                     "description": "Track [ROD_GND] on B.Cu, length 2.5000 mm",
@@ -89,7 +89,7 @@
                         "x": 35.69,
                         "y": 36.97
                     },
-                    "uuid": "0dcf4641-02d4-4eeb-b11b-a06e0ca48674"
+                    "uuid": "169caabd-ce7f-4eb0-bea7-cda8170bd84b"
                 },
                 {
                     "description": "PCB text 'JUP-IRR-PROBE-BRIDGE · 25.0mm 316L JIG' on F.Silkscreen",
@@ -120,7 +120,7 @@
                         "x": 35.69,
                         "y": 22.23
                     },
-                    "uuid": "82e5bf87-e55c-4845-9381-80e521df43f6"
+                    "uuid": "fe4d8e79-b3cd-4877-a709-13e480bcefdf"
                 }
             ],
             "severity": "warning",
@@ -143,7 +143,7 @@
                         "x": 44.43,
                         "y": 22.23
                     },
-                    "uuid": "faaae054-49a2-49d5-8650-83c53860cb02"
+                    "uuid": "2ed6a6d6-9eca-468e-9f32-e618e7130c4f"
                 }
             ],
             "severity": "warning",
@@ -166,7 +166,7 @@
                         "x": 52.5,
                         "y": 29.0
                     },
-                    "uuid": "97bd39fa-4a7d-4368-a0d8-35a9b87e18c4"
+                    "uuid": "411a2845-9684-4f0e-a2a3-cb0c195b329b"
                 }
             ],
             "severity": "warning",
@@ -189,7 +189,7 @@
                         "x": 27.5,
                         "y": 29.0
                     },
-                    "uuid": "248e5fa0-94b6-4301-b05c-bf4f8fcb81ed"
+                    "uuid": "7d90ec24-ec89-4075-90dc-4180f076454c"
                 }
             ],
             "severity": "warning",

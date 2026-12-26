@@ -1,0 +1,20 @@
+# Reference 16-Pot Planter Pinch-Cam Submodule Node
+# Hardware: JUP-GARDEN-MINI-16 Rev A inside screwless Mini16DryBellCover + 17-sector Pinch-Cam
+
+substitutions:
+  node_name: jup-garden-mini16-1
+  friendly_name: "Jupiter Garden Mini-16 Planter 1"
+  node_comment: "16-pot 4mm micro-drip pinch-cam selector with 16x 316L hairpin probes and YF-S401 mL meter"
+  esphome_components_source: github://belikh/esphome-components
+  openmac_repo: https://github.com/belikh/esp32-open-mac.git
+  openmac_ref: main
+  mesh_channel: "6"
+  is_mesh_root: "false"
+  default_dose_ml: "250"
+  pot_dry_mhz: "4.16"
+  pot_wet_mhz: "1.80"
+
+packages:
+  board: !include packages/board_jup_garden_mini_16.yaml
+  mesh: !include packages/mesh_80211s.yaml
+  mini16: !include packages/mini_16_planter.yaml

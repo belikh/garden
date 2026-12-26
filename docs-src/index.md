@@ -18,9 +18,9 @@ Always wire normally-closed spring-return `12 VDC` solenoid valves to `J3`. Both
 
 ## Platform layers
 
-1. **Hardware and CAD (`hardware/`):** KiCad 10 PCBs (`jup-garden-node-s3`, `jup-irr-ant-24`, `jup-irr-probe-bridge`) with JLCPCB bundles, plus the screwless SolidCraft Toro `1012765` diving-bell kit and mower-traversable smart top cap (`toro-traversable-cap`). Gerbers and CAD files pass DRC (`0` shorts, `0` crossings) and SolidCraft kernel checks locally; physical boards have not been fabricated yet.
-2. **ESPHome 802.11s firmware (`firmware/`):** Composable `ESPHome 2026.12` `esp-idf` packages (`firmware/packages/`) for `openmac_wifi` 802.11s mesh, connectivity-loss valve shutoff, dual-channel `PCNT` soil sensing, upward top-cap pit-locator strobe, WLED outputs, and `24 GHz` radar.
-3. **Home Assistant HACS integration (`custom_components/jupiter_garden/`):** Pump-envelope knapsack scheduling, single-sensor per-zone flow learning (`Q ~ sqrt(P)`), clogged-emitter vs fouled-filter diagnostics, dual-depth wetting-front cutoffs, subsurface leak shutoff, AS 2870 foundation moisture balancing, and 2D IDW moisture gap mapping.
+1. **Hardware and CAD (`hardware/`):** KiCad 10 PCBs (`jup-garden-node-s3`, `jup-irr-ant-24`, `jup-irr-probe-bridge`, and the 16-pot `jup-garden-mini-16` submodule) with JLCPCB bundles, plus screwless SolidCraft CAD for the Toro `1012765` pit kit and the `Mini-16` 17-sector silicone pinch-cam planter puck. Gerbers and CAD files pass DRC (`0` shorts, `0` crossings) and SolidCraft kernel checks locally; physical boards have not been fabricated yet.
+2. **ESPHome 802.11s firmware (`firmware/`):** Composable `ESPHome 2026.12` `esp-idf` packages (`firmware/packages/`) for `openmac_wifi` 802.11s mesh, connectivity-loss valve shutoff, dual-channel `PCNT` soil sensing, 16-channel multiplexed `316L` pot moisture scanning, depressurised pinch-cam indexing, upward pit-locator strobes, WLED outputs, and in-ground `38°` `24 GHz` radar.
+3. **Home Assistant HACS integration (`custom_components/jupiter_garden/`):** Runs pump-envelope knapsack scheduling, hierarchical parent-feeder routing for Mini-16 planter submodules, and single-sensor per-zone flow learning (`Q ~ sqrt(P)`). It also handles clogged-emitter vs dirty-filter diagnostics, dual-depth wetting-front cutoffs, subsurface leak shutoff, AS 2870 foundation moisture balancing, and 2D IDW gap mapping.
 
 :::see-also
 - [[concepts/hardware-architecture|Hardware architecture and RF physics]]
@@ -28,4 +28,5 @@ Always wire normally-closed spring-return `12 VDC` solenoid valves to `J3`. Both
 - [[guides/jlcpcb-and-assembly|Build JLCPCB files and print the Toro pit kit]]
 - [[guides/esphome-mesh-firmware|Build and flash ESPHome 802.11s mesh firmware]]
 - [[guides/home-assistant-control|Configure Home Assistant hydraulic and moisture control]]
+- [[guides/mini-16-planter-submodule|Build and integrate Mini-16 planter submodules]]
 :::

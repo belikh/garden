@@ -395,3 +395,83 @@ def test_emitter_diagnostics_clog_vs_filter_vs_blowout_vs_weeping(
         static_closed_pressure_drop_kpa=42.0,
     )
     assert weep_rep.weeping_valve_warning is True
+
+
+def test_mini16_submodule_parent_feeder_routing_and_selector_mutex() -> None:
+    feeder_spec = ZoneSpec(
+        zone_id="patio_feeder",
+        name="Toro Pit Patio Feeder",
+        valve_entity_id="switch.pit_patio_feeder_valve",
+        design_flow_lpm=20.0,
+        is_feeder_only=True,
+    )
+    pot_a3 = ZoneSpec(
+        zone_id="mini_a_pot_03",
+        name="Verandah Citrus Pot 3",
+        valve_entity_id="switch.mini_a_inlet_valve",
+        design_flow_lpm=1.2,
+        trigger_vwc_pct=25.0,
+        target_vwc_pct=38.0,
+        priority=65,
+        parent_zone_id="patio_feeder",
+        selector_number_entity_id="number.mini_a_active_drip_port",
+        selector_port=3,
+    )
+    pot_a7 = ZoneSpec(
+        zone_id="mini_a_pot_07",
+        name="Verandah Herb Pot 7",
+        valve_entity_id="switch.mini_a_inlet_valve",
+        design_flow_lpm=1.2,
+        trigger_vwc_pct=25.0,
+        target_vwc_pct=38.0,
+        priority=65,
+        parent_zone_id="patio_feeder",
+        selector_number_entity_id="number.mini_a_active_drip_port",
+        selector_port=7,
+    )
+    pot_b2 = ZoneSpec(
+        zone_id="mini_b_pot_02",
+        name="Deck Fern Pot 2",
+        valve_entity_id="switch.mini_b_inlet_valve",
+        design_flow_lpm=1.1,
+        trigger_vwc_pct=25.0,
+        target_vwc_pct=38.0,
+        priority=60,
+        parent_zone_id="patio_feeder",
+        selector_number_entity_id="number.mini_b_active_drip_port",
+        selector_port=2,
+    )
+
+    zones = [
+        ZoneLiveState(spec=feeder_spec, mesh_connected=True),
+        ZoneLiveState(spec=pot_a3, mesh_connected=True, top_75mm_vwc=16.0),
+        ZoneLiveState(spec=pot_a7, mesh_connected=True, top_75mm_vwc=20.0),
+        ZoneLiveState(spec=pot_b2, mesh_connected=True, top_75mm_vwc=18.0),
+    ]
+
+    plan = plan_hydraulic_batch(zones, schedule_enabled=True, max_flow_lpm=32.0)
+
+    # Parent feeder opens automatically; Mini-A selects driest pot_a3 (Port 3) and queues pot_a7;
+    # Mini-B runs pot_b2 (Port 2) in parallel! Flow = 1.2 + 1.1 = 2.3 L/min (no double-count).
+    assert plan.active_zone_ids == ("patio_feeder", "mini_a_pot_03", "mini_b_pot_02")
+    assert plan.queued_zone_ids == ("mini_a_pot_07",)
+    assert plan.expected_flow_lpm == 2.3
+    assert dict(plan.selector_targets) == {
+        "number.mini_a_active_drip_port": 3,
+        "number.mini_b_active_drip_port": 2,
+    }
+
+    # Once all pots under patio_feeder are satisfied, patio_feeder closes and selectors park at 0
+    satisfied = [
+        ZoneLiveState(spec=feeder_spec, valve_is_on=True, mesh_connected=True),
+        ZoneLiveState(spec=pot_a3, valve_is_on=True, mesh_connected=True, top_75mm_vwc=39.0),
+        ZoneLiveState(spec=pot_a7, valve_is_on=False, mesh_connected=True, top_75mm_vwc=36.0),
+        ZoneLiveState(spec=pot_b2, valve_is_on=True, mesh_connected=True, top_75mm_vwc=40.0),
+    ]
+    done_plan = plan_hydraulic_batch(satisfied, schedule_enabled=True, max_flow_lpm=32.0)
+    assert done_plan.active_zone_ids == ()
+    assert set(done_plan.zones_to_close) == {"patio_feeder", "mini_a_pot_03", "mini_b_pot_02"}
+    assert dict(done_plan.selector_targets) == {
+        "number.mini_a_active_drip_port": 0,
+        "number.mini_b_active_drip_port": 0,
+    }
