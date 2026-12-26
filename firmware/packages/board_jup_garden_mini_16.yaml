@@ -56,10 +56,12 @@ light:
   - platform: esp32_rmt_led_strip
     id: cap_locator_beacon
     name: "Submodule Top Locator Beacon"
-    pin: GPIO46
+    pin:
+      number: GPIO46
+      ignore_strapping_warning: true
     num_leds: 1
     chipset: WS2812
-    rgb_order: GRB
+    channel_colors: GRB
     rmt_symbols: 48
     effects:
       - strobe:
