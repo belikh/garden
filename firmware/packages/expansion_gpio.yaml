@@ -1,0 +1,99 @@
+# JUP-GARDEN-NODE-S3 Rev B — I2C Bus (J9), Garden Buttons (J10), and 7-GPIO Digital Expansion Bank (J11)
+#
+# Exposes all remaining soldered WAGO lever pins so fence buttons, tank float switches, gate reed sensors,
+# or auxiliary relays can be enabled without touching PCB hardware:
+#   - J9  Pins 3/4: I2C_SDA (GPIO12), I2C_SCL (GPIO13)
+#   - J10 Pins 3/4: GPIO9, GPIO10 (Garden manual override / pathway light pushbuttons)
+#   - J11 Pins 2..8: GPIO38, GPIO39, GPIO40, GPIO41, GPIO42, GPIO47, GPIO48
+
+i2c:
+  id: garden_i2c
+  sda: GPIO12
+  scl: GPIO13
+  scan: true
+  frequency: 100kHz
+
+binary_sensor:
+  - platform: gpio
+    id: garden_btn_1
+    name: "Garden Button 1 (J10 IO9)"
+    pin:
+      number: GPIO9
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 25ms
+      - delayed_off: 25ms
+
+  - platform: gpio
+    id: garden_btn_2
+    name: "Garden Button 2 (J10 IO10)"
+    pin:
+      number: GPIO10
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_on: 25ms
+      - delayed_off: 25ms
+
+  - platform: gpio
+    id: aux_in_io38
+    name: "Expansion Input IO38 (J11-2)"
+    pin:
+      number: GPIO38
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    entity_category: diagnostic
+
+  - platform: gpio
+    id: aux_in_io39
+    name: "Expansion Input IO39 (J11-3)"
+    pin:
+      number: GPIO39
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    entity_category: diagnostic
+
+switch:
+  - platform: gpio
+    id: aux_out_io40
+    name: "Expansion Output IO40 (J11-4)"
+    pin: GPIO40
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+
+  - platform: gpio
+    id: aux_out_io41
+    name: "Expansion Output IO41 (J11-5)"
+    pin: GPIO41
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+
+  - platform: gpio
+    id: aux_out_io42
+    name: "Expansion Output IO42 (J11-6)"
+    pin: GPIO42
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+
+  - platform: gpio
+    id: aux_out_io47
+    name: "Expansion Output IO47 (J11-7)"
+    pin: GPIO47
+    restore_mode: ALWAYS_OFF
+    entity_category: config
+
+  - platform: gpio
+    id: aux_out_io48
+    name: "Expansion Output IO48 (J11-8)"
+    pin: GPIO48
+    restore_mode: ALWAYS_OFF
+    entity_category: config

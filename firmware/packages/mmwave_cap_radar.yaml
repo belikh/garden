@@ -1,0 +1,70 @@
+# JUP-GARDEN-NODE-S3 Rev B — Angled 24 GHz mmWave Radar inside ToroTraversableCap (HLK-LD2410B/C on J8)
+#
+# Hardware mapping:
+#   - J8 Pin 1 (+5V_SYS), Pin 2 (GND), Pin 4 (GPIO43 UART TX), Pin 5 (GPIO44 UART RX), Pin 6 (GPIO11 OUT)
+#   - Mounted inside ToroTraversableCap's 18-deg sloped front ASA radome window (1.6 mm rain-shedding wall).
+#   - Gate 0 (0.0 to 0.75 m) sensitivity defaults high (threshold 100) in Home Assistant config so grass blades
+#     or Mammotion Luba 3 rolling directly across the cap are ignored while footsteps 0.75-6.0 m away trigger cleanly.
+
+uart:
+  id: mmwave_uart
+  tx_pin: GPIO43
+  rx_pin: GPIO44
+  baud_rate: 256000
+  parity: NONE
+  stop_bits: 1
+
+ld2410:
+  id: cap_mmwave_ld2410
+  uart_id: mmwave_uart
+
+binary_sensor:
+  - platform: ld2410
+    ld2410_id: cap_mmwave_ld2410
+    has_target:
+      id: outdoor_presence
+      name: "Outdoor Radar Presence"
+    has_moving_target:
+      id: outdoor_motion
+      name: "Outdoor Radar Motion"
+    has_still_target:
+      name: "Outdoor Radar Still Presence"
+
+  - platform: gpio
+    id: mmwave_hw_out_pin
+    name: "Radar Hardware OUT Pin"
+    pin:
+      number: GPIO11
+      mode:
+        input: true
+        pulldown: true
+    device_class: occupancy
+    entity_category: diagnostic
+
+sensor:
+  - platform: ld2410
+    ld2410_id: cap_mmwave_ld2410
+    moving_distance:
+      name: "Outdoor Moving Target Distance"
+    detection_distance:
+      name: "Outdoor Target Distance"
+
+number:
+  - platform: ld2410
+    ld2410_id: cap_mmwave_ld2410
+    timeout:
+      name: "Radar Presence Clear Timeout"
+    max_move_distance_gate:
+      name: "Radar Max Move Gate"
+    max_still_distance_gate:
+      name: "Radar Max Still Gate"
+    g0:
+      move_threshold:
+        name: "Radar Gate 0 (0-0.75m Mower Blank) Move Threshold"
+      still_threshold:
+        name: "Radar Gate 0 (0-0.75m Mower Blank) Still Threshold"
+    g1:
+      move_threshold:
+        name: "Radar Gate 1 (0.75-1.5m) Move Threshold"
+      still_threshold:
+        name: "Radar Gate 1 (0.75-1.5m) Still Threshold"

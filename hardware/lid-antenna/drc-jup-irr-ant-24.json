@@ -1,0 +1,774 @@
+{
+    "$schema": "https://schemas.kicad.org/drc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-12-26T03:12:33",
+    "ignored_checks": [
+        {
+            "description": "Footprint has no courtyard defined",
+            "key": "missing_courtyard"
+        },
+        {
+            "description": "Track endpoint not centered on via",
+            "key": "track_not_centered_on_via"
+        },
+        {
+            "description": "Tuning profile track geometries",
+            "key": "tuning_profile_track_geometries"
+        },
+        {
+            "description": "Footprint doesn't match symbol's footprint filters",
+            "key": "footprint_filters_mismatch"
+        },
+        {
+            "description": "Footprint component type doesn't match footprint pads",
+            "key": "footprint_type_mismatch"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning"
+    ],
+    "kicad_version": "10.0.8",
+    "schematic_parity": [],
+    "source": "jup-irr-ant-24.kicad_pcb",
+    "unconnected_items": [
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 2 [GND] of J1 on F.Cu",
+                    "pos": {
+                        "x": 50.525,
+                        "y": 75.5
+                    },
+                    "uuid": "4db175b6-d47d-5321-9e9a-7faebcdfbcf2"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 49.6,
+                        "y": 75.5
+                    },
+                    "uuid": "a86977b0-b0ea-5ef9-930a-cc3a36cc8bb8"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 54.4,
+                        "y": 75.5
+                    },
+                    "uuid": "531b2776-8557-51ec-a015-9be21094032a"
+                },
+                {
+                    "description": "Pad 2 [GND] of J1 on F.Cu",
+                    "pos": {
+                        "x": 53.475,
+                        "y": 75.5
+                    },
+                    "uuid": "a14ba661-1be0-5bd0-9f72-4304708d921d"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "PTH pad 1 [+5V_RAW] of J2",
+                    "pos": {
+                        "x": 31.2,
+                        "y": 82.5
+                    },
+                    "uuid": "def71baf-d023-4559-a3cb-9edac963cedb"
+                },
+                {
+                    "description": "PTH pad 1 [+5V_RAW] of J2",
+                    "pos": {
+                        "x": 36.2,
+                        "y": 82.5
+                    },
+                    "uuid": "5b820b70-afde-4270-b78b-eb1f670e9074"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "PTH pad 2 [BEACON_DI_RAW] of J2",
+                    "pos": {
+                        "x": 31.2,
+                        "y": 86.0
+                    },
+                    "uuid": "b11e2cb2-5fd6-49f1-b69a-d406e5e11f7a"
+                },
+                {
+                    "description": "PTH pad 2 [BEACON_DI_RAW] of J2",
+                    "pos": {
+                        "x": 36.2,
+                        "y": 86.0
+                    },
+                    "uuid": "4c6f21e2-75ed-4d73-aff7-72ddc4d5d944"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        }
+    ],
+    "violations": [
+        {
+            "description": "Courtyards overlap",
+            "items": [
+                {
+                    "description": "Footprint FB2",
+                    "pos": {
+                        "x": 38.2,
+                        "y": 86.0
+                    },
+                    "uuid": "10961485-54f9-50d6-9f37-221ace7a813b"
+                },
+                {
+                    "description": "Footprint J2",
+                    "pos": {
+                        "x": 31.2,
+                        "y": 82.5
+                    },
+                    "uuid": "15852a7d-36f8-54c3-9985-cf7449570f9f"
+                }
+            ],
+            "severity": "error",
+            "type": "courtyards_overlap"
+        },
+        {
+            "description": "PTH inside courtyard",
+            "items": [
+                {
+                    "description": "PTH pad 2 [BEACON_DI_RAW] of J2",
+                    "pos": {
+                        "x": 36.2,
+                        "y": 86.0
+                    },
+                    "uuid": "4c6f21e2-75ed-4d73-aff7-72ddc4d5d944"
+                },
+                {
+                    "description": "Footprint FB2",
+                    "pos": {
+                        "x": 38.2,
+                        "y": 86.0
+                    },
+                    "uuid": "10961485-54f9-50d6-9f37-221ace7a813b"
+                }
+            ],
+            "severity": "error",
+            "type": "pth_inside_courtyard"
+        },
+        {
+            "description": "Courtyards overlap",
+            "items": [
+                {
+                    "description": "Footprint J2",
+                    "pos": {
+                        "x": 31.2,
+                        "y": 82.5
+                    },
+                    "uuid": "15852a7d-36f8-54c3-9985-cf7449570f9f"
+                },
+                {
+                    "description": "Footprint FB1",
+                    "pos": {
+                        "x": 38.2,
+                        "y": 82.5
+                    },
+                    "uuid": "97ad8e0e-3f4a-59d7-8771-3d9e9d76f75d"
+                }
+            ],
+            "severity": "error",
+            "type": "courtyards_overlap"
+        },
+        {
+            "description": "PTH inside courtyard",
+            "items": [
+                {
+                    "description": "PTH pad 1 [+5V_RAW] of J2",
+                    "pos": {
+                        "x": 36.2,
+                        "y": 82.5
+                    },
+                    "uuid": "5b820b70-afde-4270-b78b-eb1f670e9074"
+                },
+                {
+                    "description": "Footprint FB1",
+                    "pos": {
+                        "x": 38.2,
+                        "y": 82.5
+                    },
+                    "uuid": "97ad8e0e-3f4a-59d7-8771-3d9e9d76f75d"
+                }
+            ],
+            "severity": "error",
+            "type": "pth_inside_courtyard"
+        },
+        {
+            "description": "Courtyards overlap",
+            "items": [
+                {
+                    "description": "Footprint J2",
+                    "pos": {
+                        "x": 31.2,
+                        "y": 82.5
+                    },
+                    "uuid": "15852a7d-36f8-54c3-9985-cf7449570f9f"
+                },
+                {
+                    "description": "Footprint H3",
+                    "pos": {
+                        "x": 25.0,
+                        "y": 91.0
+                    },
+                    "uuid": "c77c72ea-6638-5010-8038-754f22d0a7d8"
+                }
+            ],
+            "severity": "error",
+            "type": "courtyards_overlap"
+        },
+        {
+            "description": "PTH inside courtyard",
+            "items": [
+                {
+                    "description": "PTH pad 1 [GND] of H3",
+                    "pos": {
+                        "x": 25.0,
+                        "y": 91.0
+                    },
+                    "uuid": "9cded305-e5b4-4a07-b3b3-65607d7fde2d"
+                },
+                {
+                    "description": "Footprint J2",
+                    "pos": {
+                        "x": 31.2,
+                        "y": 82.5
+                    },
+                    "uuid": "15852a7d-36f8-54c3-9985-cf7449570f9f"
+                }
+            ],
+            "severity": "error",
+            "type": "pth_inside_courtyard"
+        },
+        {
+            "description": "Courtyards overlap",
+            "items": [
+                {
+                    "description": "Footprint R1",
+                    "pos": {
+                        "x": 52.0,
+                        "y": 72.8
+                    },
+                    "uuid": "3ec202fd-cfc7-5ef3-b4b2-e7c00a36715a"
+                },
+                {
+                    "description": "Footprint J1",
+                    "pos": {
+                        "x": 52.0,
+                        "y": 75.5
+                    },
+                    "uuid": "a4f2bc69-90be-5d3a-8aa2-face3e1bd28e"
+                }
+            ],
+            "severity": "error",
+            "type": "courtyards_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Reference field of C1",
+                    "pos": {
+                        "x": 64.93,
+                        "y": 87.2
+                    },
+                    "uuid": "c636d1fa-ee20-44fd-a42a-f13ed5bc04ea"
+                },
+                {
+                    "description": "Segment of C1 on F.Silkscreen",
+                    "pos": {
+                        "x": 64.01,
+                        "y": 87.05942
+                    },
+                    "uuid": "caf76d15-937e-4d64-b3f6-7cc2f5ca9015"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Reference field of H3",
+                    "pos": {
+                        "x": 25.0,
+                        "y": 86.85
+                    },
+                    "uuid": "743ba57d-1d55-4efb-ab52-ea194f45ad7b"
+                },
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 25.73,
+                        "y": 92.18
+                    },
+                    "uuid": "a9c341c9-f833-4495-b372-5e859868d1cb"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of C2 on F.Silkscreen",
+                    "pos": {
+                        "x": 42.11,
+                        "y": 87.05942
+                    },
+                    "uuid": "b6bcfff6-e7bc-4eb6-9b22-ddc5ffc0443f"
+                },
+                {
+                    "description": "Reference field of C2",
+                    "pos": {
+                        "x": 43.03,
+                        "y": 87.2
+                    },
+                    "uuid": "e6ab89f8-721f-4856-a004-b1c85fa73acf"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clearance",
+            "items": [
+                {
+                    "description": "Segment of LED2 on F.Silkscreen",
+                    "pos": {
+                        "x": 43.8,
+                        "y": 88.1
+                    },
+                    "uuid": "65d948b5-8826-59e5-83f3-53a010185c76"
+                },
+                {
+                    "description": "Reference field of C2",
+                    "pos": {
+                        "x": 43.03,
+                        "y": 87.2
+                    },
+                    "uuid": "e6ab89f8-721f-4856-a004-b1c85fa73acf"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_overlap"
+        },
+        {
+            "description": "Silkscreen clipped by solder mask",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 40.47,
+                        "y": 92.18
+                    },
+                    "uuid": "9925dc72-0d79-4ba9-8de4-d485b476bd80"
+                },
+                {
+                    "description": "PTH pad 1 [GND] of H3",
+                    "pos": {
+                        "x": 25.0,
+                        "y": 91.0
+                    },
+                    "uuid": "9cded305-e5b4-4a07-b3b3-65607d7fde2d"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_over_copper"
+        },
+        {
+            "description": "Silkscreen clipped by solder mask",
+            "items": [
+                {
+                    "description": "Segment of J2 on F.Silkscreen",
+                    "pos": {
+                        "x": 25.73,
+                        "y": 92.18
+                    },
+                    "uuid": "a9c341c9-f833-4495-b372-5e859868d1cb"
+                },
+                {
+                    "description": "PTH pad 1 [GND] of H3",
+                    "pos": {
+                        "x": 25.0,
+                        "y": 91.0
+                    },
+                    "uuid": "9cded305-e5b4-4a07-b3b3-65607d7fde2d"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_over_copper"
+        },
+        {
+            "description": "Text height out of range (board setup constraints silk text height min height 0.8000 mm; actual 0.7800 mm)",
+            "items": [
+                {
+                    "description": "PCB text 'UPWARD PIT LOCATOR STROBE (J8 PIN 3)' on F.Silkscreen",
+                    "pos": {
+                        "x": 52.0,
+                        "y": 93.6
+                    },
+                    "uuid": "902d9dc8-e2a1-503b-b5c9-d6b27dc19862"
+                }
+            ],
+            "severity": "warning",
+            "type": "text_height"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'MountingHole'",
+            "items": [
+                {
+                    "description": "Footprint H1",
+                    "pos": {
+                        "x": 25.0,
+                        "y": 25.0
+                    },
+                    "uuid": "fafddddb-8af6-593b-a90f-dc2fd4a0dacb"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'MountingHole'",
+            "items": [
+                {
+                    "description": "Footprint H2",
+                    "pos": {
+                        "x": 79.0,
+                        "y": 25.0
+                    },
+                    "uuid": "c12a5329-9a04-52c8-bc6a-6f007ca2d0be"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'MountingHole'",
+            "items": [
+                {
+                    "description": "Footprint H3",
+                    "pos": {
+                        "x": 25.0,
+                        "y": 91.0
+                    },
+                    "uuid": "c77c72ea-6638-5010-8038-754f22d0a7d8"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'MountingHole'",
+            "items": [
+                {
+                    "description": "Footprint H4",
+                    "pos": {
+                        "x": 79.0,
+                        "y": 91.0
+                    },
+                    "uuid": "0ed60c27-8b47-5ad7-94f3-1b27e1b9b459"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'Connector_Coaxial'",
+            "items": [
+                {
+                    "description": "Footprint J1",
+                    "pos": {
+                        "x": 52.0,
+                        "y": 75.5
+                    },
+                    "uuid": "a4f2bc69-90be-5d3a-8aa2-face3e1bd28e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'Resistor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint R1",
+                    "pos": {
+                        "x": 52.0,
+                        "y": 72.8
+                    },
+                    "uuid": "3ec202fd-cfc7-5ef3-b4b2-e7c00a36715a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Footprint LED1",
+                    "pos": {
+                        "x": 57.5,
+                        "y": 87.2
+                    },
+                    "uuid": "3369a517-b883-5244-989b-0b8ca09dbb70"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Footprint LED2",
+                    "pos": {
+                        "x": 46.5,
+                        "y": 87.2
+                    },
+                    "uuid": "85b73350-9b6b-5549-9c47-ac6eab2c77b9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint C1",
+                    "pos": {
+                        "x": 63.5,
+                        "y": 87.2
+                    },
+                    "uuid": "cc03e2f6-b0e6-52b6-b133-ffea027f55fb"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint C2",
+                    "pos": {
+                        "x": 41.6,
+                        "y": 87.2
+                    },
+                    "uuid": "4716b13d-c25a-56ee-83d0-0191d9361214"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'Inductor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint FB1",
+                    "pos": {
+                        "x": 38.2,
+                        "y": 82.5
+                    },
+                    "uuid": "97ad8e0e-3f4a-59d7-8771-3d9e9d76f75d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'Inductor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint FB2",
+                    "pos": {
+                        "x": 38.2,
+                        "y": 86.0
+                    },
+                    "uuid": "10961485-54f9-50d6-9f37-221ace7a813b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'TerminalBlock_WAGO'",
+            "items": [
+                {
+                    "description": "Footprint J2",
+                    "pos": {
+                        "x": 31.2,
+                        "y": 82.5
+                    },
+                    "uuid": "15852a7d-36f8-54c3-9985-cf7449570f9f"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 36.0,
+                        "y": 79.5
+                    },
+                    "uuid": "a1563dee-3979-5639-8c86-b5ec1bfdc2a7"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 42.0,
+                        "y": 79.5
+                    },
+                    "uuid": "3dfd0a37-c6fd-5c1b-8976-4b2141e80165"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 48.0,
+                        "y": 79.5
+                    },
+                    "uuid": "10f868fe-a829-547d-b431-7f5c4872419f"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 54.0,
+                        "y": 79.5
+                    },
+                    "uuid": "a73f7abe-2cb5-594f-80ba-95f13b023915"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 60.0,
+                        "y": 79.5
+                    },
+                    "uuid": "fb8e1ffb-a31d-5776-b37f-bcdca0ee5c5a"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 66.0,
+                        "y": 79.5
+                    },
+                    "uuid": "b77fc559-0e31-550e-b613-54f880bf7aaa"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 72.0,
+                        "y": 79.5
+                    },
+                    "uuid": "8391b219-0037-5544-bfbf-08c8cd1efe0f"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 49.6,
+                        "y": 75.5
+                    },
+                    "uuid": "a86977b0-b0ea-5ef9-930a-cc3a36cc8bb8"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 54.4,
+                        "y": 75.5
+                    },
+                    "uuid": "531b2776-8557-51ec-a015-9be21094032a"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        }
+    ]
+}

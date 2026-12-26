@@ -1,0 +1,35 @@
+run_irrigation_cycle:
+  name: Run demand irrigation cycle
+  description: Clear any latched hydraulic fault and evaluate all zones to pack thirsty zones within the pump flow envelope.
+
+stop_all:
+  name: Emergency stop all valves
+  description: Immediately close every zone valve and the master trunk manifold valve.
+
+locate_pit:
+  name: Flash upward pit-locator beacon
+  description: Trigger the 3-minute upward CapBeaconLens strobe on a specific buried Toro pit or on all pits with an active leak/fault.
+  fields:
+    zone_id:
+      name: Zone or pit ID
+      description: Identifier of the registered Toro pit / zone (for example lawn_1).
+      example: "lawn_1"
+      selector:
+        text:
+    all_faulted:
+      name: Locate all faulted pits
+      description: When true, flashes the upward locator strobe on every pit reporting a leak, clogged emitter, or popped nozzle.
+      default: false
+      selector:
+        boolean:
+
+reset_learned_flows:
+  name: Reset auto-learned zone flow profiles
+  description: Clear persisted single-sensor learned L/min and kPa baselines for one zone or all zones after replacing nozzles or drippers.
+  fields:
+    zone_id:
+      name: Zone or pit ID (optional)
+      description: Leave blank to reset all zones, or specify one zone_id (for example bed_1).
+      example: "bed_1"
+      selector:
+        text:

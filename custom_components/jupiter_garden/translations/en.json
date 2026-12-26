@@ -1,0 +1,70 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Jupiter Garden Mesh & Hydraulic Control",
+        "description": "Configure the master pump flow envelope and trunk manifold telemetry entities.",
+        "data": {
+          "hub_name": "Hub name",
+          "master_valve_entity_id": "Master trunk manifold valve entity ID",
+          "trunk_flow_entity_id": "Trunk Hall water flow sensor entity ID",
+          "trunk_pressure_entity_id": "Trunk water pressure sensor entity ID",
+          "rain_inhibit_entity_id": "Rain inhibit binary sensor entity ID",
+          "max_concurrent_flow_lpm": "Maximum concurrent pump flow budget (L/min)",
+          "min_operating_pressure_kpa": "Minimum operating line pressure (kPa)",
+          "max_concurrent_valves": "Maximum concurrent open zone valves"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This Jupiter Garden controller is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Manage Jupiter Garden",
+        "menu_options": {
+          "hub_settings": "Edit pump envelope and trunk sensors",
+          "add_zone": "Register or update an irrigated zone / Toro pit",
+          "clear_zones": "Clear all registered zones"
+        }
+      },
+      "hub_settings": {
+        "title": "Pump envelope and trunk sensors",
+        "data": {
+          "hub_name": "Hub name",
+          "master_valve_entity_id": "Master trunk manifold valve entity ID",
+          "trunk_flow_entity_id": "Trunk Hall water flow sensor entity ID",
+          "trunk_pressure_entity_id": "Trunk water pressure sensor entity ID",
+          "rain_inhibit_entity_id": "Rain inhibit binary sensor entity ID",
+          "max_concurrent_flow_lpm": "Maximum concurrent pump flow budget (L/min)",
+          "min_operating_pressure_kpa": "Minimum operating line pressure (kPa)",
+          "max_concurrent_valves": "Maximum concurrent open zone valves"
+        }
+      },
+      "add_zone": {
+        "title": "Register or update Toro pit / irrigated zone",
+        "data": {
+          "zone_id": "Zone / pit ID",
+          "name": "Display name",
+          "valve_entity_id": "Zone solenoid switch entity ID",
+          "top_vwc_entity_id": "Top 75mm soil moisture sensor entity ID",
+          "bot_vwc_entity_id": "Bottom 190mm soil moisture sensor entity ID",
+          "wetting_cutoff_entity_id": "Wetting-front cutoff binary sensor entity ID",
+          "subsurface_leak_entity_id": "Subsurface pipe-leak binary sensor entity ID",
+          "mesh_link_entity_id": "802.11s mesh peer link binary sensor entity ID",
+          "locate_button_entity_id": "Locate Pit 3-min strobe button entity ID",
+          "design_flow_lpm": "Zone design flow rate (L/min)",
+          "trigger_vwc_pct": "Trigger irrigation below (% VWC)",
+          "target_vwc_pct": "Cutoff irrigation at (% VWC)",
+          "max_runtime_min": "Maximum runtime per cycle (min)",
+          "priority": "Scheduling priority (1 to 100)",
+          "x_m": "Property X coordinate (m)",
+          "y_m": "Property Y coordinate (m)",
+          "is_foundation_perimeter": "House slab-perimeter reactive-clay guard pit"
+        }
+      }
+    }
+  }
+}

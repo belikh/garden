@@ -1,0 +1,53 @@
+# JUP-GARDEN-NODE-S3 Rev B — Zero-Blob esp32-open-mac IEEE 802.11s Mesh & Connectivity Interlock
+#
+# Replaces buried RS485 wiring with encrypted peer-to-peer 802.11s mesh (SAE Group 19 + AMPE + HWMP)
+# over the elevated JUP-IRR-ANT-24 TM01 vertically polarised lid patch inside ToroTraversableCap.
+#
+# Safety contract:
+#   - reboot_timeout is disabled (0s) on both wifi and api so a pit never reboot-loops during network maintenance.
+#   - Losing 802.11s mesh peer connectivity OR losing the Home Assistant API session for >= 5 s immediately
+#     cuts the GPIO5 1 kHz hardware charge-pump watchdog and closes both valves until connectivity returns
+#     and Home Assistant explicitly commands a zone open again.
+
+openmac_wifi:
+  id: garden_openmac
+  repo: ${openmac_repo}
+  ref: ${openmac_ref}
+  mode: MESH
+  channel: ${mesh_channel}
+  ht: true
+  ht40: false
+  ampdu: true
+  hw_crypto: true
+  mesh_id: !secret garden_mesh_id
+  mesh_passphrase: !secret garden_mesh_passphrase
+  mesh_root: ${is_mesh_root}
+  mesh_connected:
+    id: mesh_peer_link
+    name: "802.11s Mesh Peer Link"
+  on_mesh_disconnected:
+    - logger.log:
+        level: WARN
+        format: "802.11s mesh link lost — shutting all valves until reconnect and HA schedule check"
+    - script.execute: emergency_valve_shutoff
+  on_mesh_connected:
+    - logger.log:
+        level: INFO
+        format: "802.11s mesh peer link established — awaiting Home Assistant API state sync (valves stay OFF)"
+
+wifi:
+  id: garden_netif
+  ssid: !secret garden_mesh_id
+  password: !secret garden_mesh_passphrase
+  reboot_timeout: 0s
+  power_save_mode: NONE
+
+api:
+  id: ha_api
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    password: !secret ota_password

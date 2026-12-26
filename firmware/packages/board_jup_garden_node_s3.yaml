@@ -1,0 +1,83 @@
+# JUP-GARDEN-NODE-S3 Rev B — Core Silicon, 8 MB Octal PSRAM, Zero-Blob SDK & Rail Telemetry
+# Pins GPIO35, GPIO36, GPIO37 are reserved internally by ESP32-S3-WROOM-1U-N16R8 Octal PSRAM.
+
+esphome:
+  name: ${node_name}
+  friendly_name: ${friendly_name}
+  comment: "${node_comment}"
+  min_version: 2026.11.0
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  partitions: partitions.csv
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_APP_NO_BLOBS: "y"
+      CONFIG_BT_ENABLED: "n"
+      CONFIG_ESP_COEX_SW_COEXIST_ENABLE: "n"
+      CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+external_components:
+  - source: ${esphome_components_source}
+    components: [openmac_wifi]
+
+sensor:
+  # GPIO8 (ADC1_CH7): 12-48 VDC (10.5-56 V) 2-Wire Garden Trunk Input Voltage (220k / 10k divider = 23.0x)
+  - platform: adc
+    id: vbus_in_voltage
+    name: "Input Bus Voltage"
+    pin: GPIO8
+    attenuation: 12db
+    update_interval: 10s
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters:
+      - multiply: 23.0
+      - sliding_window_moving_average:
+          window_size: 4
+          send_every: 1
+
+  # GPIO3 (ADC1_CH2): U3 LM76005 +5V_LED Synchronous Buck Output Monitor (10k / 10k divider = 2.0x).
+  # Safe on GPIO3 strapping pin because GPIO21 (WLED_PWR_EN) boots LOW, holding +5V_LED at 0.0 V during reset.
+  - platform: adc
+    id: vled_5v_rail
+    name: "5V WLED Buck Rail"
+    pin:
+      number: GPIO3
+      ignore_strapping_warning: true
+    attenuation: 12db
+    update_interval: 15s
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    accuracy_decimals: 2
+    entity_category: diagnostic
+    filters:
+      - multiply: 2.0
+
+  # ESP32-S3 Internal Die Temperature inside the sealed SolidCraft DivingBellHood
+  - platform: internal_temperature
+    id: diving_bell_die_temp
+    name: "Diving Bell MCU Temperature"
+    update_interval: 30s
+    entity_category: diagnostic
+
+button:
+  - platform: restart
+    name: "Restart Garden Node"
+    entity_category: diagnostic

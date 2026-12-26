@@ -1,0 +1,74 @@
+# JUP-GARDEN-NODE-S3 Rev B — Post/Eave 24 GHz Multi-Target Radar in mmwave-radome-pod (HLK-LD2450 on J8)
+#
+# Swap this package in place of mmwave_cap_radar.yaml on nodes wired to a post- or eave-mounted
+# SolidCraft mmwave-radome-pod (HLK-LD2450 3-target X/Y tracking with native polygon zones to ignore shrubs).
+
+uart:
+  id: mmwave_uart
+  tx_pin: GPIO43
+  rx_pin: GPIO44
+  baud_rate: 256000
+  parity: NONE
+  stop_bits: 1
+
+ld2450:
+  id: post_mmwave_ld2450
+  uart_id: mmwave_uart
+
+text:
+  - platform: ld2450
+    ld2450_id: post_mmwave_ld2450
+    polygon_zones:
+      - id: pathway_walk_polygon
+        name: "Pathway Walk Polygon (mm)"
+
+binary_sensor:
+  - platform: ld2450
+    ld2450_id: post_mmwave_ld2450
+    has_target:
+      id: outdoor_presence
+      name: "Pathway Radar Presence"
+    has_moving_target:
+      id: outdoor_motion
+      name: "Pathway Radar Motion"
+    polygon_zones:
+      - polygon_zone_id: pathway_walk_polygon
+        name: "Pathway Polygon Zone Occupied"
+
+sensor:
+  - platform: ld2450
+    ld2450_id: post_mmwave_ld2450
+    target_count:
+      name: "Pathway Target Count"
+    moving_target_count:
+      name: "Pathway Moving Target Count"
+    target_1:
+      x:
+        name: "Target 1 X"
+      y:
+        name: "Target 1 Y"
+      speed:
+        name: "Target 1 Speed"
+      distance:
+        name: "Target 1 Distance"
+
+select:
+  - platform: ld2450
+    ld2450_id: post_mmwave_ld2450
+    zone_type:
+      name: "Radar Rectangular Filter Mode"
+
+number:
+  - platform: ld2450
+    ld2450_id: post_mmwave_ld2450
+    presence_timeout:
+      name: "Pathway Presence Timeout"
+    zone_1:
+      x1:
+        name: "Zone 1 X1"
+      y1:
+        name: "Zone 1 Y1"
+      x2:
+        name: "Zone 1 X2"
+      y2:
+        name: "Zone 1 Y2"

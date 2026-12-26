@@ -1,0 +1,55 @@
+# Tooling configuration for the Jupiter Garden Home Assistant custom integration.
+[project]
+name = "jupiter-garden"
+version = "0.1.0"
+description = "Closed-loop hydraulic, dual-depth 316L soil moisture, AS 2870 foundation guard, and 802.11s garden node integration for Home Assistant"
+requires-python = ">=3.14.2"
+
+[dependency-groups]
+dev = [
+    "pytest-homeassistant-custom-component==0.13.367",
+    "habluetooth==7.1.2",
+    "mypy==2.3.1",
+    "ruff==0.16.9",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PTH", "ASYNC", "ANN", "D"]
+ignore = [
+    "D203",
+    "D213",
+    "ANN401",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101",
+    "ANN",
+    "D",
+]
+"hardware/**" = [
+    "ANN",
+    "D",
+    "E501",
+]
+
+[tool.mypy]
+python_version = "3.14"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = false
+files = ["custom_components/jupiter_garden", "tests"]
+explicit_package_bases = true
+mypy_path = "."
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,8 @@
+{
+  "project": "Jupiter Garden",
+  "id": "garden",
+  "description": "Universal 12 to 48 VDC 802.11s mesh garden nodes, screwless Luba-traversable Toro 1012765 pit CAD, ESPHome firmware packages, and Home Assistant hydraulic control.",
+  "icon": "sprout",
+  "version": "0.1.0",
+  "repo": "https://github.com/belikh/garden"
+}

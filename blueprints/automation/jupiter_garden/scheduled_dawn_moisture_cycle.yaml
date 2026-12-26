@@ -1,0 +1,72 @@
+blueprint:
+  name: "Jupiter Garden — Pre-Dawn Moisture Cycle, Luba 3 Wet-Turf Guard & Leak Alert"
+  description: >-
+    Runs a closed-loop demand irrigation cycle before dawn (lowest evaporation and peak turf uptake),
+    pauses the Mammotion Luba 3 mower while turf sprinklers are running, and flashes the upward
+    CapBeaconLens strobe + posts a persistent alert if jupiter_garden detects a subsurface pipe leak
+    or hydraulic pressure collapse.
+  domain: automation
+  input:
+    dawn_start_time:
+      name: Pre-dawn evaluation time
+      default: "04:45:00"
+      selector:
+        time:
+    cycle_active_entity:
+      name: Jupiter Garden irrigation cycle active binary sensor
+      selector:
+        entity:
+          domain: binary_sensor
+    luba_mower_entity:
+      name: Mammotion Luba 3 lawn_mower entity
+      description: Paused automatically while irrigation is active so mower tyres do not rut wet clay.
+      selector:
+        entity:
+          domain: lawn_mower
+
+mode: queued
+max: 5
+
+triggers:
+  - trigger: time
+    at: !input dawn_start_time
+    id: dawn_schedule
+  - trigger: state
+    entity_id: !input cycle_active_entity
+    to: "on"
+    id: cycle_started
+  - trigger: event
+    event_type: jupiter_garden_fault
+    id: hydraulic_fault
+
+conditions: []
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: dawn_schedule
+        sequence:
+          - action: jupiter_garden.run_irrigation_cycle
+            data: {}
+      - conditions:
+          - condition: trigger
+            id: cycle_started
+        sequence:
+          - action: lawn_mower.pause
+            target:
+              entity_id: !input luba_mower_entity
+      - conditions:
+          - condition: trigger
+            id: hydraulic_fault
+        sequence:
+          - action: jupiter_garden.locate_pit
+            data:
+              all_faulted: true
+          - action: persistent_notification.create
+            data:
+              title: "Jupiter Garden Hydraulic or Subsurface Leak Fault"
+              notification_id: jupiter_garden_fault_alert
+              message: >-
+                Emergency valve shutoff triggered. Upward pit-locator beacon activated on faulted Toro pit(s).
+                Check sensor and binary_sensor attributes on the Garden Control dashboard.

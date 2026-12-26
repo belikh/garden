@@ -1,0 +1,168 @@
+# JUP-GARDEN-NODE-S3 Rev B — Upward Top-Cap Pit-Locator Strobe & Triple Zero-Idle WLED Channels
+#
+# Hardware mapping:
+#   - GPIO46 -> U6 74AHCT125 Gate 4 (5V buffer) -> R10 33R -> J8 Pin 3 -> JUP-IRR-ANT-24 LED1 & LED2
+#     (2x upward-pointing WS2812B 5050 LEDs under flush CapBeaconLens, powered from always-on +5V_SYS)
+#   - GPIO21 (WLED_PWR_EN) -> Shuts down U3 LM76005 5V@5A sync buck (<15 uA) and Q3 AOD403 12V high-side switch
+#   - GPIO16 -> U6 Gate 1 -> J4 (12V WS2815 / WS2814 RGBW strip, 3A PTC fused)
+#   - GPIO17 -> U6 Gate 2 -> J5 (5V WS2812B / SK6812 strip, 3A PTC fused)
+#   - GPIO18 -> U6 Gate 3 -> J6 (5V WS2812B / SK6812 strip, 3A PTC fused)
+
+wled:
+
+e131:
+  method: UNICAST
+
+output:
+  - platform: gpio
+    id: wled_buck_power_en
+    pin: GPIO21
+
+script:
+  - id: sync_wled_buck_power
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(wled_ch1_12v).remote_values.is_on() ||
+                     id(wled_ch2_5v).remote_values.is_on() ||
+                     id(wled_ch3_5v).remote_values.is_on();
+          then:
+            - output.turn_on: wled_buck_power_en
+          else:
+            - delay: 800ms
+            - if:
+                condition:
+                  lambda: |-
+                    return !id(wled_ch1_12v).remote_values.is_on() &&
+                           !id(wled_ch2_5v).remote_values.is_on() &&
+                           !id(wled_ch3_5v).remote_values.is_on();
+                then:
+                  - output.turn_off: wled_buck_power_en
+
+  - id: locate_pit_timeout
+    mode: restart
+    then:
+      - light.turn_on:
+          id: cap_locator_beacon
+          brightness: 100%
+          effect: "Locate Pit Strobe"
+      - delay: 3min
+      - light.turn_off: cap_locator_beacon
+
+button:
+  - platform: template
+    id: locate_pit_button
+    name: "Locate Pit (3 min Strobe)"
+    icon: "mdi:alarm-light"
+    on_press:
+      - script.execute: locate_pit_timeout
+
+light:
+  # Upward-Pointing Top-Cap Pit-Locator Beacon (2x 5050 WS2812B under flush CapBeaconLens, works 24/7!)
+  # Safe on GPIO46 strapping pin: drives only U6 74AHCT125 pin 12 high-Z CMOS input (<0.1 uA), so internal pull-down holds LOW at reset.
+  # rmt_symbols: 48 lets all 4 RMT TX strips fit simultaneously inside ESP32-S3's 4x48-symbol TX RMT memory blocks.
+  - platform: esp32_rmt_led_strip
+    id: cap_locator_beacon
+    name: "Top-Cap Pit Locator Beacon"
+    pin:
+      number: GPIO46
+      ignore_strapping_warning: true
+    num_leds: 2
+    rmt_symbols: 48
+    channel_colors: GRB
+    chipset: WS2812
+    restore_mode: ALWAYS_OFF
+    icon: "mdi:lighthouse-on"
+    effects:
+      - addressable_lambda:
+          name: "Locate Pit Strobe"
+          update_interval: 80ms
+          lambda: |-
+            static uint8_t phase = 0;
+            phase = (phase + 1) & 0x07;
+            if (phase == 0 || phase == 2) {
+              // High-visibility cold white flash (~40 lm straight up through CapBeaconLens)
+              it[0] = Color(255, 255, 255);
+              it[1] = Color(255, 255, 255);
+            } else if (phase == 4) {
+              // Warm amber orientation pulse
+              it[0] = Color(255, 160, 0);
+              it[1] = Color(0, 180, 255);
+            } else {
+              it[0] = Color::BLACK;
+              it[1] = Color::BLACK;
+            }
+      - pulse:
+          name: "Leak Alert Pulse"
+          transition_length: 600ms
+          update_interval: 600ms
+          min_brightness: 15%
+          max_brightness: 100%
+
+  # Channel 1 (J4): 12 VDC Addressable Landscape Strip / Spotlights (WS2815 / WS2811)
+  - platform: esp32_rmt_led_strip
+    id: wled_ch1_12v
+    name: "Garden WLED Ch1 (12V)"
+    pin: GPIO16
+    num_leds: ${wled_ch1_pixels}
+    rmt_symbols: 48
+    channel_colors: GRB
+    chipset: WS2812
+    use_psram: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - output.turn_on: wled_buck_power_en
+    on_turn_off:
+      - script.execute: sync_wled_buck_power
+    effects:
+      - wled:
+          port: 21324
+      - e131:
+          universe: ${e131_universe_ch1}
+          channels: RGB
+
+  # Channel 2 (J5): 5 VDC Addressable Pathway Strip (WS2812B / SK6812, fed by U3 95% LM76005 5V@5A buck)
+  - platform: esp32_rmt_led_strip
+    id: wled_ch2_5v
+    name: "Garden WLED Ch2 (5V)"
+    pin: GPIO17
+    num_leds: ${wled_ch2_pixels}
+    rmt_symbols: 48
+    channel_colors: GRB
+    chipset: WS2812
+    use_psram: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - output.turn_on: wled_buck_power_en
+    on_turn_off:
+      - script.execute: sync_wled_buck_power
+    effects:
+      - wled:
+          port: 21325
+      - e131:
+          universe: ${e131_universe_ch2}
+          channels: RGB
+
+  # Channel 3 (J6): 5 VDC Addressable Feature / Tree Ring Strip
+  - platform: esp32_rmt_led_strip
+    id: wled_ch3_5v
+    name: "Garden WLED Ch3 (5V)"
+    pin: GPIO18
+    num_leds: ${wled_ch3_pixels}
+    rmt_symbols: 48
+    channel_colors: GRB
+    chipset: WS2812
+    use_psram: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - output.turn_on: wled_buck_power_en
+    on_turn_off:
+      - script.execute: sync_wled_buck_power
+    effects:
+      - wled:
+          port: 21326
+      - e131:
+          universe: ${e131_universe_ch3}
+          channels: RGB

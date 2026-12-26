@@ -1,0 +1,35 @@
+# Reference Pump-Shed 802.11s HWMP Mesh Root & Master Manifold Node
+# Hardware: JUP-GARDEN-NODE-S3 Rev B + post-mounted mmwave-radome-pod (HLK-LD2450)
+
+substitutions:
+  node_name: jup-garden-pump-root
+  friendly_name: "Jupiter Garden Pump Root"
+  node_comment: "802.11s HWMP RANN root, master manifold shutoff valve, trunk pressure & Hall flow meter"
+  esphome_components_source: github://belikh/esphome-components
+  openmac_repo: https://github.com/belikh/esp32-open-mac.git
+  openmac_ref: main
+  mesh_channel: "6"
+  is_mesh_root: "true"
+  zone_1_name: "Master Trunk Manifold Valve"
+  zone_2_name: "Pump Shed Spotlight and Aux Valve"
+  default_max_runtime_min: "90"
+  flow_pulses_per_litre: "450.0"
+  pressure_sensor_max_kpa: "600.0"
+  tdt_dry_mhz: "102.0"
+  tdt_wet_mhz: "62.0"
+  default_target_vwc_pct: "30"
+  wled_ch1_pixels: "60"
+  wled_ch2_pixels: "90"
+  wled_ch3_pixels: "60"
+  e131_universe_ch1: "1"
+  e131_universe_ch2: "2"
+  e131_universe_ch3: "3"
+
+packages:
+  board: !include packages/board_jup_garden_node_s3.yaml
+  mesh: !include packages/mesh_80211s.yaml
+  valves: !include packages/valves_and_hydraulics.yaml
+  soil: !include packages/soil_dual_tdt.yaml
+  wled: !include packages/wled_and_locator.yaml
+  radar_post: !include packages/mmwave_post_ld2450.yaml
+  expansion: !include packages/expansion_gpio.yaml

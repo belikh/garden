@@ -1,0 +1,219 @@
+"""Integration tests for JupiterGardenCoordinator, entities, and services."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.core import Event, HomeAssistant, ServiceCall
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.jupiter_garden.const import (
+    ATTR_ALL_FAULTED,
+    ATTR_ZONE_ID,
+    DOMAIN,
+    EVENT_GARDEN_FAULT,
+    SERVICE_LOCATE_PIT,
+    SERVICE_RESET_LEARNED_FLOWS,
+    SERVICE_RUN_CYCLE,
+    SERVICE_STOP_ALL,
+)
+
+
+def _state(hass: HomeAssistant, entity_id: str) -> str:
+    """Return an existing entity's state string."""
+    st = hass.states.get(entity_id)
+    assert st is not None
+    return st.state
+
+
+def _seed_nominal_states(hass: HomeAssistant) -> None:
+    """Populate realistic ESPHome entity states for a multi-pit garden deployment."""
+    hass.states.async_set("switch.pump_shed_root_master_trunk_valve", STATE_OFF)
+    hass.states.async_set("sensor.pump_shed_root_trunk_flow_rate", "0.0")
+    hass.states.async_set("sensor.pump_shed_root_trunk_line_pressure", "310.0")
+    hass.states.async_set("input_boolean.garden_rain_inhibit", STATE_OFF)
+
+    for entity_id in (
+        "switch.pit_lawn_1_zone_1_valve",
+        "switch.pit_lawn_1_zone_2_valve",
+        "switch.pit_garden_bed_1_zone_1_valve",
+        "switch.pit_foundation_guard_zone_1_valve",
+        "switch.pit_foundation_guard_zone_2_valve",
+    ):
+        hass.states.async_set(entity_id, STATE_OFF)
+
+    for mesh_id in (
+        "binary_sensor.pit_lawn_1_802_11s_mesh_peer_link",
+        "binary_sensor.pit_garden_bed_1_802_11s_mesh_peer_link",
+        "binary_sensor.pit_foundation_guard_802_11s_mesh_peer_link",
+    ):
+        hass.states.async_set(mesh_id, STATE_ON)
+
+    hass.states.async_set("binary_sensor.pit_lawn_1_wetting_front_cutoff_reached", STATE_OFF)
+    hass.states.async_set("binary_sensor.pit_lawn_1_subsurface_leak_alert", STATE_OFF)
+
+    # lawn_1 (14 L/min) and bed_1 (8 L/min) are thirsty; lawn_2 is satisfied
+    hass.states.async_set("sensor.pit_lawn_1_soil_top_75mm_moisture", "18.5")
+    hass.states.async_set("sensor.pit_lawn_1_soil_bottom_190mm_moisture", "24.0")
+    hass.states.async_set("sensor.pit_lawn_2_soil_top_75mm_moisture", "29.0")
+    hass.states.async_set("sensor.pit_lawn_2_soil_bottom_190mm_moisture", "28.0")
+    hass.states.async_set("sensor.pit_garden_bed_1_soil_top_75mm_moisture", "20.0")
+    hass.states.async_set("sensor.pit_garden_bed_1_soil_bottom_190mm_moisture", "25.0")
+
+    # Foundation pits balanced at 26% and 28% VWC (2.0% spread, well inside AS 2870 limit)
+    hass.states.async_set("sensor.pit_foundation_north_top_75mm_moisture", "25.0")
+    hass.states.async_set("sensor.pit_foundation_north_bottom_190mm_moisture", "26.0")
+    hass.states.async_set("sensor.pit_foundation_south_top_75mm_moisture", "26.0")
+    hass.states.async_set("sensor.pit_foundation_south_bottom_190mm_moisture", "28.0")
+
+
+async def test_closed_loop_actuation_leak_shutoff_and_locator_beacon(
+    hass: HomeAssistant,
+    sample_entry_data: dict[str, Any],
+) -> None:
+    _seed_nominal_states(hass)
+
+    switch_calls: list[tuple[str, str]] = []
+    button_presses: list[str] = []
+    fault_events: list[Event] = []
+
+    async def _mock_switch_on(call: ServiceCall) -> None:
+        eid = str(call.data["entity_id"])
+        switch_calls.append(("turn_on", eid))
+        hass.states.async_set(eid, STATE_ON)
+
+    async def _mock_switch_off(call: ServiceCall) -> None:
+        eid = str(call.data["entity_id"])
+        switch_calls.append(("turn_off", eid))
+        hass.states.async_set(eid, STATE_OFF)
+
+    async def _mock_button_press(call: ServiceCall) -> None:
+        eid = str(call.data["entity_id"])
+        button_presses.append(eid)
+
+    assert await async_setup_component(hass, "switch", {})
+    await hass.async_block_till_done()
+
+    hass.services.async_register("switch", "turn_on", _mock_switch_on)
+    hass.services.async_register("switch", "turn_off", _mock_switch_off)
+    hass.services.async_register("button", "press", _mock_button_press)
+    hass.bus.async_listen(EVENT_GARDEN_FAULT, fault_events.append)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Jupiter Garden Mesh",
+        data=sample_entry_data,
+        unique_id="jupiter_garden_mesh",
+    )
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    # Initial cycle opens master + bed_1 (8 L/min) + lawn_1 (14 L/min) = 22 L/min
+    assert _state(hass, "switch.pump_shed_root_master_trunk_valve") == STATE_ON
+    assert _state(hass, "switch.pit_garden_bed_1_zone_1_valve") == STATE_ON
+    assert _state(hass, "switch.pit_lawn_1_zone_1_valve") == STATE_ON
+    assert _state(hass, "switch.pit_lawn_1_zone_2_valve") == STATE_OFF
+
+    coord = entry.runtime_data
+    assert coord.data.batch.expected_flow_lpm == 22.0
+    assert coord.data.foundation.differential_spread_vwc == 2.0
+    assert coord.data.safety.emergency_shutoff_required is False
+
+    # Locate single pit via service -> presses CapBeaconLens 3-minute strobe button
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_LOCATE_PIT,
+        {ATTR_ZONE_ID: "bed_1"},
+        blocking=True,
+    )
+    assert button_presses == ["button.pit_garden_bed_1_locate_pit_3_min_strobe"]
+
+    # Simulate subsurface pipe leak alert on lawn_1 -> emergency shutoff + fault event
+    hass.states.async_set("binary_sensor.pit_lawn_1_subsurface_leak_alert", STATE_ON)
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+
+    assert coord.data.safety.subsurface_leak_detected is True
+    assert coord.data.safety.emergency_shutoff_required is True
+    assert _state(hass, "switch.pump_shed_root_master_trunk_valve") == STATE_OFF
+    assert _state(hass, "switch.pit_garden_bed_1_zone_1_valve") == STATE_OFF
+    assert _state(hass, "switch.pit_lawn_1_zone_1_valve") == STATE_OFF
+    assert len(fault_events) == 1
+    assert fault_events[0].data["fault_zone_ids"] == ["lawn_1"]
+
+    # Locate all faulted pits -> flashes lawn_1 upward locator strobe
+    button_presses.clear()
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_LOCATE_PIT,
+        {ATTR_ALL_FAULTED: True},
+        blocking=True,
+    )
+    assert button_presses == ["button.pit_lawn_1_locate_pit_3_min_strobe"]
+
+    # Clear leak, run manual irrigation cycle, then stop_all
+    hass.states.async_set("binary_sensor.pit_lawn_1_subsurface_leak_alert", STATE_OFF)
+    await hass.services.async_call(DOMAIN, SERVICE_RUN_CYCLE, {}, blocking=True)
+    await hass.async_block_till_done()
+    assert _state(hass, "switch.pump_shed_root_master_trunk_valve") == STATE_ON
+
+    await hass.services.async_call(DOMAIN, SERVICE_STOP_ALL, {}, blocking=True)
+    await hass.async_block_till_done()
+    assert _state(hass, "switch.pump_shed_root_master_trunk_valve") == STATE_OFF
+
+    # Satisfy lawn_1 so only bed_1 opens solo -> test auto-learning, clog beacon, and reset service
+    hass.states.async_set("sensor.pit_lawn_1_soil_top_75mm_moisture", "31.0")
+    await hass.services.async_call(DOMAIN, SERVICE_RUN_CYCLE, {}, blocking=True)
+    await hass.async_block_till_done()
+    assert _state(hass, "switch.pit_garden_bed_1_zone_1_valve") == STATE_ON
+    assert _state(hass, "switch.pit_lawn_1_zone_1_valve") == STATE_OFF
+
+    # Fast-forward bed_1 open timer past 30 s priming window and report 7.4 L/min @ 305 kPa
+    coord._zone_opened_monotonic["bed_1"] -= 45.0
+    coord._last_close_monotonic -= 45.0
+    hass.states.async_set("sensor.pump_shed_root_trunk_flow_rate", "7.4")
+    hass.states.async_set("sensor.pump_shed_root_trunk_line_pressure", "305.0")
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+
+    assert coord.learned_flows["bed_1"].learned_flow_lpm == 7.4
+    assert coord.data.batch.expected_flow_lpm == 7.4
+
+    # Simulate clogged emitters on bed_1 (flow drops to 4.2 L/min while pressure climbs to 325 kPa)
+    hass.states.async_set("sensor.pump_shed_root_trunk_flow_rate", "4.2")
+    hass.states.async_set("sensor.pump_shed_root_trunk_line_pressure", "325.0")
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+
+    assert coord.data.diagnostics.clogged_emitter_warning is True
+    assert coord.data.diagnostics.suspect_clogged_zone_ids == ("bed_1",)
+
+    # Locate all faulted/suspect pits -> flashes bed_1 upward CapBeaconLens strobe
+    button_presses.clear()
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_LOCATE_PIT,
+        {ATTR_ALL_FAULTED: True},
+        blocking=True,
+    )
+    assert button_presses == ["button.pit_garden_bed_1_locate_pit_3_min_strobe"]
+
+    # Reset learned flow baseline via service -> reverts expected flow to 8.0 L/min design flow
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_RESET_LEARNED_FLOWS,
+        {ATTR_ZONE_ID: "bed_1"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert "bed_1" not in coord.learned_flows
+    assert coord.data.batch.expected_flow_lpm == 8.0
+
+    # Unload cleanly removes domain services
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not hass.services.has_service(DOMAIN, SERVICE_RUN_CYCLE)
+    assert not hass.services.has_service(DOMAIN, SERVICE_RESET_LEARNED_FLOWS)

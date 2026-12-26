@@ -1,0 +1,35 @@
+# Reference Buried Toro 1012765 Pit Node
+# Hardware: JUP-GARDEN-NODE-S3 Rev B in screwless DivingBellHood + mower-traversable ToroTraversableCap
+
+substitutions:
+  node_name: jup-garden-pit-1
+  friendly_name: "Jupiter Garden Pit 1"
+  node_comment: "Toro 1012765 screwless 802.11s mesh pit node with dual-depth 316L TDT probes and upward locator strobe"
+  esphome_components_source: github://belikh/esphome-components
+  openmac_repo: https://github.com/belikh/esp32-open-mac.git
+  openmac_ref: main
+  mesh_channel: "6"
+  is_mesh_root: "false"
+  zone_1_name: "Zone 1 Valve"
+  zone_2_name: "Zone 2 Valve"
+  default_max_runtime_min: "35"
+  flow_pulses_per_litre: "450.0"
+  pressure_sensor_max_kpa: "600.0"
+  tdt_dry_mhz: "102.0"
+  tdt_wet_mhz: "62.0"
+  default_target_vwc_pct: "28"
+  wled_ch1_pixels: "48"
+  wled_ch2_pixels: "120"
+  wled_ch3_pixels: "48"
+  e131_universe_ch1: "11"
+  e131_universe_ch2: "12"
+  e131_universe_ch3: "13"
+
+packages:
+  board: !include packages/board_jup_garden_node_s3.yaml
+  mesh: !include packages/mesh_80211s.yaml
+  valves: !include packages/valves_and_hydraulics.yaml
+  soil: !include packages/soil_dual_tdt.yaml
+  wled: !include packages/wled_and_locator.yaml
+  radar_cap: !include packages/mmwave_cap_radar.yaml
+  expansion: !include packages/expansion_gpio.yaml

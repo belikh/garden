@@ -1,0 +1,14 @@
+{
+  "board": {
+    "design_settings": {
+      "rules": {
+        "min_clearance": 0.15,
+        "min_through_hole_diameter": 0.3,
+        "min_track_width": 0.15,
+        "min_via_annular_width": 0.13,
+        "min_via_diameter": 0.55
+      }
+    }
+  },
+  "meta": { "filename": "jup-irr-probe-bridge.kicad_pro", "version": 1 }
+}

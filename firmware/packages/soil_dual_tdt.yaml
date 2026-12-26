@@ -1,0 +1,179 @@
+# JUP-GARDEN-NODE-S3 Rev B — Dual-Depth 100 MHz AC-Coupled Grade 316L Soil Waveguides (J7)
+#
+# Hardware mapping:
+#   - Top Shallow Probe (75 mm depth, Z = 135 mm): C6 (100 nF C0G, 0.000 A DC) -> U7 SN74LVC1G14 (~100 MHz)
+#     -> U8 74HC4060D (/64 prescaler) -> GPIO6 (ESP32-S3 PCNT Unit 0, internal_filter: 0us)
+#   - Bottom Deep Probe (190 mm depth, Z = 22 mm): C9 (100 nF C0G, 0.000 A DC) -> U9 SN74LVC1G14 (~100 MHz)
+#     -> U10 74HC4060D (/64 prescaler) -> GPIO2 (ESP32-S3 PCNT Unit 1, internal_filter: 0us)
+#   - Soil NTC Thermistor (10 kOhm @ 25 C, B = 3950 K): R7 10 kOhm 0.1% pull-up to +3.3 V -> GPIO7 (ADC1_CH6)
+#
+# Note: Default dry/wet frequency endpoints (102.0 MHz dry air/dry clay -> 62.0 MHz saturated clay) are initial
+# analytical transmission-line defaults for 4 mm x 180 mm rods at 25.0 mm spacing; refine per horizon during
+# field bucket calibration in local site soil.
+
+sensor:
+  # GPIO7 (ADC1_CH6): Soil Temperature NTC Divider
+  - platform: adc
+    id: soil_ntc_adc
+    pin: GPIO7
+    attenuation: 12db
+    update_interval: 15s
+    internal: true
+
+  - platform: resistance
+    id: soil_ntc_resistance
+    sensor: soil_ntc_adc
+    configuration: DOWNSTREAM
+    resistor: 10.0kOhm
+    reference_voltage: 3.3V
+    internal: true
+
+  - platform: ntc
+    id: soil_temperature_c
+    sensor: soil_ntc_resistance
+    name: "Soil Temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    calibration:
+      b_constant: 3950
+      reference_temperature: 25°C
+      reference_resistance: 10kOhm
+
+  # Top Shallow 75 mm 316L Waveguide Oscillator Frequency (MHz, reconstructed from /64 prescaler)
+  - platform: pulse_counter
+    id: soil_top_75mm_mhz
+    name: "Soil Top 75mm Waveguide Frequency"
+    pin: GPIO6
+    use_pcnt: true
+    internal_filter: 0us
+    update_interval: 5s
+    unit_of_measurement: "MHz"
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    filters:
+      # pulse_counter reports pulses/min on the /64 output -> f_osc (MHz) = (pulses_per_min / 60) * 64 / 1e6
+      - multiply: 0.000001066667
+
+  # Bottom Deep 190 mm 316L Waveguide Oscillator Frequency (MHz, reconstructed from /64 prescaler)
+  - platform: pulse_counter
+    id: soil_bot_190mm_mhz
+    name: "Soil Bottom 190mm Waveguide Frequency"
+    pin: GPIO2
+    use_pcnt: true
+    internal_filter: 0us
+    update_interval: 5s
+    unit_of_measurement: "MHz"
+    state_class: measurement
+    accuracy_decimals: 3
+    entity_category: diagnostic
+    filters:
+      - multiply: 0.000001066667
+
+  # Temperature-Compensated Volumetric Water Content (% VWC) — Top Shallow 75 mm Root Crown
+  - platform: template
+    id: soil_top_75mm_vwc
+    name: "Soil Moisture Top 75mm"
+    unit_of_measurement: "%"
+    device_class: moisture
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: |-
+      const float f = id(soil_top_75mm_mhz).state;
+      if (isnan(f) || f < 10.0f) return NAN;
+      const float t = isnan(id(soil_temperature_c).state) ? 25.0f : id(soil_temperature_c).state;
+      const float f_comp = f + (t - 25.0f) * 0.08f;
+      const float span = ${tdt_dry_mhz} - ${tdt_wet_mhz};
+      float vwc = ((${tdt_dry_mhz} - f_comp) / span) * 48.0f;
+      if (vwc < 0.0f) vwc = 0.0f;
+      if (vwc > 60.0f) vwc = 60.0f;
+      return vwc;
+
+  # Temperature-Compensated Volumetric Water Content (% VWC) — Bottom Deep 190 mm Subsoil / Footing
+  - platform: template
+    id: soil_bot_190mm_vwc
+    name: "Soil Moisture Bottom 190mm"
+    unit_of_measurement: "%"
+    device_class: moisture
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: |-
+      const float f = id(soil_bot_190mm_mhz).state;
+      if (isnan(f) || f < 10.0f) return NAN;
+      const float t = isnan(id(soil_temperature_c).state) ? 25.0f : id(soil_temperature_c).state;
+      const float f_comp = f + (t - 25.0f) * 0.08f;
+      const float span = ${tdt_dry_mhz} - ${tdt_wet_mhz};
+      float vwc = ((${tdt_dry_mhz} - f_comp) / span) * 48.0f;
+      if (vwc < 0.0f) vwc = 0.0f;
+      if (vwc > 60.0f) vwc = 60.0f;
+      return vwc;
+
+  # Vertical Moisture Gradient (Top 75 mm minus Bottom 190 mm):
+  #   Positive = surface wetting front descending (rain or active sprinkler/drip)
+  #   Strongly Negative = deep subsoil wetter than dry surface (normal drydown or buried pipe leak)
+  - platform: template
+    id: soil_vertical_gradient_vwc
+    name: "Soil Vertical Moisture Gradient"
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: 5s
+    icon: "mdi:layers-triple-outline"
+    lambda: |-
+      if (isnan(id(soil_top_75mm_vwc).state) || isnan(id(soil_bot_190mm_vwc).state)) return NAN;
+      return id(soil_top_75mm_vwc).state - id(soil_bot_190mm_vwc).state;
+
+number:
+  - platform: template
+    id: target_root_vwc_pct
+    name: "Target Root-Zone Moisture Cutoff"
+    unit_of_measurement: "%"
+    min_value: 10
+    max_value: 50
+    step: 1
+    initial_value: ${default_target_vwc_pct}
+    optimistic: true
+    restore_value: true
+    entity_category: config
+    icon: "mdi:water-Check"
+
+binary_sensor:
+  # Fires when shallow root zone reaches target % VWC or deep 190 mm probe starts saturating (deep percolation cutoff)
+  - platform: template
+    id: wetting_front_cutoff_reached
+    name: "Wetting-Front Cutoff Reached"
+    icon: "mdi:water-off"
+    lambda: |-
+      const float top = id(soil_top_75mm_vwc).state;
+      const float bot = id(soil_bot_190mm_vwc).state;
+      if (isnan(top)) return false;
+      const float target = id(target_root_vwc_pct).state;
+      return (top >= target) || (!isnan(bot) && bot >= (target + 6.0f));
+
+  # Inverted-gradient buried pipe/manifold leak alert:
+  # Deep 190 mm horizon is saturated (>= 38% VWC) AND >= 14% wetter than top 75 mm while local valves are closed.
+  - platform: template
+    id: subsurface_pipe_leak_alert
+    name: "Subsurface Pipe Leak Alert"
+    device_class: problem
+    lambda: |-
+      if (id(valve_1_state) || id(valve_2_state)) return false;
+      const float top = id(soil_top_75mm_vwc).state;
+      const float bot = id(soil_bot_190mm_vwc).state;
+      if (isnan(top) || isnan(bot)) return false;
+      return (bot >= 38.0f) && ((bot - top) >= 14.0f);
+    on_press:
+      - logger.log:
+          level: WARN
+          format: "Subsurface leak gradient detected (190 mm wet while 75 mm dry) — pulsing lid locator red"
+      - light.turn_on:
+          id: cap_locator_beacon
+          brightness: 85%
+          red: 100%
+          green: 8%
+          blue: 0%
+          effect: "Leak Alert Pulse"

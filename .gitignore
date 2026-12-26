@@ -1,0 +1,15 @@
+*.bin
+*.uf2
+*.script.json
+secrets.yaml
+.esphome/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+vendor/
+node_modules/
+__pycache__/
+audit.log
+logs/
